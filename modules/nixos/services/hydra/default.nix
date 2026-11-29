@@ -56,6 +56,9 @@ in
         Whether to use binary caches for building Hydra jobs.
       '';
     };
+    cacheSigningKey = {
+      enable = lib.mkEnableOption "signing the binary cache served by Hydra";
+    };
     minimumDiskFree = mkOption {
       type = int;
       default = 0;
