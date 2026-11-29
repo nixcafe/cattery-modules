@@ -26,6 +26,7 @@ in
         code-cursor = mkDefaultEnabled;
         antigravity-hub = mkDefaultEnabled;
         antigravity-ide = mkDefaultEnabled;
+        opencode-desktop = mkDefaultEnabled;
       };
       cli-apps = {
 
