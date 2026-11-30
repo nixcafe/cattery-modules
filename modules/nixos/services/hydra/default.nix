@@ -79,7 +79,10 @@ in
       type = lines;
       default = "";
       description = ''
-        Extra lines appended to the Hydra configuration file.
+        Extra lines appended to `hydra.conf`.
+
+        Only the legacy Perl components read this file; the evaluator and
+        queue runner use `evaluatorSettings` and `queueRunner`.
       '';
     };
     queueRunner = mkOption {
@@ -94,6 +97,18 @@ in
         Upstream `grpc.address` defaults to `[::1]`, so remote builders only
         need an explicit override (for example `0.0.0.0` or `[::]`) when the
         queue runner should accept connections from other machines.
+      '';
+    };
+    evaluatorSettings = mkOption {
+      type = attrs;
+      default = { };
+      description = ''
+        Options forwarded to `services.hydra.evaluatorSettings`, written to
+        `/etc/hydra/evaluator.toml`: `allow_import_from_derivation`,
+        `allow_unrestricted_eval`, `evaluator_workers`, `eval_timeout`, ...
+
+        `extraConfig` only writes `hydra.conf`, which the evaluator no longer
+        reads; use this option for evaluator behaviour.
       '';
     };
     extraOptions = mkOption {
@@ -128,6 +143,9 @@ in
     })
     // (lib.optionalAttrs (cfg.queueRunner != { }) {
       inherit (cfg) queueRunner;
+    })
+    // (lib.optionalAttrs (cfg.evaluatorSettings != { }) {
+      inherit (cfg) evaluatorSettings;
     })
     // cfg.extraOptions;
   };
