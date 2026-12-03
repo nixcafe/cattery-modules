@@ -170,15 +170,16 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  basis["room.basis"] --> desktop_dev["room.desktop.dev"]
-  server["room.server"]
+  basis["room.basis"] --> server["room.server"]
+  basis --> desktop_basis["room.desktop.basis"] --> desktop_dev["room.desktop.dev"]
 ```
 
 | Room | Adds |
 |---|---|
-| `room.basis` | Homebrew, Touch ID sudo, macOS defaults, fonts, Nix, OpenSSH client |
-| `room.desktop.dev` | FIDO2 on top of `basis` |
-| `room.server` | Headless Mac (e.g. Mac mini): Nix, OpenSSH server and client, `ulimit`, `system.power` (restart on power failure or freeze, sleep disabled). Leaves out Homebrew, Touch ID, macOS defaults and fonts |
+| `room.basis` | Nix, OpenSSH client, `ulimit` |
+| `room.desktop.basis` | Homebrew, Touch ID sudo, macOS defaults, fonts |
+| `room.desktop.dev` | FIDO2 |
+| `room.server` | Headless Mac (e.g. Mac mini): OpenSSH server, `system.power` (restart on power failure or freeze, sleep disabled) |
 
 Some room members are platform specific. They are enabled on every platform but only take effect where they apply. The Home Manager `room.desktop.dev` leaves out the language toolchains and JetBrains IDEs. Set `cattery.room.desktop.dev.allDevKit = true` for every `cli-apps.dev-kit` module and `cattery.apps.jetbrains.enable = true` for the IDEs.
 

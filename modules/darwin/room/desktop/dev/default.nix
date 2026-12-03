@@ -16,7 +16,7 @@ in
 
   config = lib.mkIf cfg.enable {
     ${namespace} = {
-      room.basis = mkDefaultEnabled;
+      room.desktop.basis = mkDefaultEnabled;
 
       # Shared modules
       cli-apps = {

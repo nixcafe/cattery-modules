@@ -80,7 +80,7 @@ Both return an option whose `secretMappingFiles` is assigned to `cattery.secrets
 
 ## Rooms
 
-Rooms live in `modules/{nixos,darwin,home}/room`. NixOS and Home Manager share the names `basis`, `general`, `container`, `server-mini`, `server`, `server.nas`, `desktop.basis`, `desktop.general`, `desktop.dev`, `desktop.game` and `desktop.wsl`. Home Manager also has `room.game`. nix-darwin has `basis`, `desktop.dev` and `server`. The nix-darwin `server` room is for a headless Mac. It enables Nix, OpenSSH and `system.power`, and leaves out Homebrew, Touch ID for sudo, the macOS defaults and the fonts.
+Rooms live in `modules/{nixos,darwin,home}/room`. NixOS and Home Manager share the names `basis`, `general`, `container`, `server-mini`, `server`, `server.nas`, `desktop.basis`, `desktop.general`, `desktop.dev`, `desktop.game` and `desktop.wsl`. Home Manager also has `room.game`. nix-darwin has `basis`, `desktop.basis`, `desktop.dev` and `server`. Both `desktop.basis` and `server` inherit from `basis` (Nix, OpenSSH client and `ulimit`), with `desktop.basis` adding Homebrew, Touch ID for sudo, macOS defaults and fonts, and `server` adding OpenSSH server and `system.power` for a headless Mac.
 
 The Home Manager `room.desktop.dev` does not enable JetBrains IDEs or the `cli-apps.dev-kit` toolchains. Users opt in with `cattery.apps.jetbrains.enable` and `cattery.room.desktop.dev.allDevKit`.
 
