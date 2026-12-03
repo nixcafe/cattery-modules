@@ -11,16 +11,14 @@ let
 in
 {
   options.${namespace}.system.wsl = {
-    enable = lib.mkEnableOption "wsl";
+    enable = lib.mkEnableOption "WSL support";
   };
 
   config = lib.mkIf cfg.enable {
-    # wsl configuration
     wsl = {
       enable = true;
       defaultUser = "${config.${namespace}.user.name}";
       useWindowsDriver = true;
-      # docker-desktop.enable = true;
       interop.register = binfmt.enable;
     };
   };

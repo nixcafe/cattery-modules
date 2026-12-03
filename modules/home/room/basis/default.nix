@@ -11,13 +11,12 @@ let
 in
 {
   options.${namespace}.room.basis = {
-    enable = lib.mkEnableOption "room basis";
+    enable = lib.mkEnableOption "the basis room";
   };
 
   config = lib.mkIf cfg.enable {
     ${namespace} = {
       cli-apps = {
-
         dev-kit = {
           git = mkDefaultEnabled;
           nix = mkDefaultEnabled;
@@ -31,7 +30,6 @@ in
           home-manager = mkDefaultEnabled;
           nix-index = mkDefaultEnabled;
         };
-
       };
     };
   };

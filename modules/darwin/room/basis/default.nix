@@ -12,7 +12,7 @@ let
 in
 {
   options.${namespace}.room.basis = {
-    enable = lib.mkEnableOption "room basis";
+    enable = lib.mkEnableOption "the basis room";
   };
 
   config = lib.mkIf cfg.enable {
@@ -22,19 +22,19 @@ in
       system = {
         sudoTouch = mkDefaultEnabled;
         useful = mkDefaultEnabled;
-      };
 
-      # shared
-      nix = mkDefaultEnabled;
-      cli-apps = {
-        openssh = mkDefaultEnabled;
-      };
-      system = {
+        # Shared modules
         fonts = mkDefaultEnabled;
         ulimit = {
           enable = mkDefault true;
           openFilesLimit = 4096;
         };
+      };
+
+      # Shared modules
+      nix = mkDefaultEnabled;
+      cli-apps = {
+        openssh = mkDefaultEnabled;
       };
     };
 

@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.desktop.hyprland = {
-    enable = lib.mkEnableOption "hyprland";
+    enable = lib.mkEnableOption "the Hyprland compositor";
   };
 
   config = lib.mkIf cfg.enable {
@@ -19,11 +19,8 @@ in
       desktop.addons.xdg-portal = mkDefaultEnabled;
     };
 
-    # hyprland and wayland
     programs.hyprland = {
-      # Install the packages from nixpkgs
       enable = true;
-      # Whether to enable XWayland
       xwayland.enable = true;
     };
   };

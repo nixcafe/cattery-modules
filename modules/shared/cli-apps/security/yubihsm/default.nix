@@ -10,7 +10,7 @@ let
 in
 {
   options.${namespace}.cli-apps.security.yubihsm = {
-    enable = lib.mkEnableOption "yubihsm";
+    enable = lib.mkEnableOption "the YubiHSM tools";
   };
 
   config = lib.mkIf cfg.enable {

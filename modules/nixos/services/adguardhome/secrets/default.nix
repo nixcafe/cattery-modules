@@ -30,14 +30,12 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "root";
-    # Read-only
     mode = "0400";
   };
 
   config = lib.mkIf cfg.enable {
-    # secrets
     ${namespace}.secrets = cfg.secretMappingFiles;
-    # bind to `/etc/adguardhome/AdGuardHome.yaml`
+    # Installed as `/etc/adguardhome/AdGuardHome.yaml` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
   };
 }

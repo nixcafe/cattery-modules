@@ -122,41 +122,6 @@
         "type": "github"
       }
     },
-    "develop-templates": {
-      "inputs": {
-        "git-hooks": "git-hooks",
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "purr": [
-          "purr"
-        ],
-        "templates-colmena-config": "templates-colmena-config",
-        "templates-java": "templates-java",
-        "templates-kotlin": "templates-kotlin",
-        "templates-latex": "templates-latex",
-        "templates-nix": "templates-nix",
-        "templates-nix-config": "templates-nix-config",
-        "templates-node": "templates-node",
-        "templates-python": "templates-python",
-        "templates-rust": "templates-rust",
-        "templates-secrets": "templates-secrets",
-        "templates-typst": "templates-typst"
-      },
-      "locked": {
-        "lastModified": 1796294719,
-        "narHash": "sha256-h3Lq7KsvcFTFlqqFr0zlK6jy0ttU3+zAMAjQDUXC72o=",
-        "owner": "nixcafe",
-        "repo": "develop-templates",
-        "rev": "91948bf9cc48ad51848a58783a1cb3aba2c8e86c",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe",
-        "repo": "develop-templates",
-        "type": "github"
-      }
-    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -206,22 +171,6 @@
       }
     },
     "flake-compat_4": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1767039857,
-        "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
-        "owner": "NixOS",
-        "repo": "flake-compat",
-        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "repo": "flake-compat",
-        "type": "github"
-      }
-    },
-    "flake-compat_5": {
       "flake": false,
       "locked": {
         "lastModified": 1767039857,
@@ -277,45 +226,24 @@
       "inputs": {
         "flake-compat": "flake-compat",
         "nixpkgs": [
-          "develop-templates",
           "nixpkgs"
         ]
       },
       "locked": {
         "lastModified": 1795742716,
         "narHash": "sha256-ddfB/7u6gJk6VjxNOZit/MZssPhnFzC8BI5lfp6TuIk=",
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
         "rev": "26f3f17f0d64137a569aa30ad953a59ab6662be2",
-        "revCount": 1273,
-        "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/cachix/git-hooks.nix/0.1.1273%2Brev-26f3f17f0d64137a569aa30ad953a59ab6662be2/01a21b81-b57b-7d31-80a1-663db95c747e/source.tar.gz"
+        "type": "github"
       },
       "original": {
-        "type": "tarball",
-        "url": "https://flakehub.com/f/cachix/git-hooks.nix/0.1.%2A.tar.gz"
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "type": "github"
       }
     },
     "git-hooks_2": {
-      "inputs": {
-        "flake-compat": "flake-compat_2",
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795742716,
-        "narHash": "sha256-ddfB/7u6gJk6VjxNOZit/MZssPhnFzC8BI5lfp6TuIk=",
-        "owner": "cachix",
-        "repo": "git-hooks.nix",
-        "rev": "26f3f17f0d64137a569aa30ad953a59ab6662be2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "cachix",
-        "repo": "git-hooks.nix",
-        "type": "github"
-      }
-    },
-    "git-hooks_3": {
       "inputs": {
         "flake-compat": [
           "nix-gaming",
@@ -452,9 +380,9 @@
     },
     "nix-gaming": {
       "inputs": {
-        "flake-compat": "flake-compat_4",
+        "flake-compat": "flake-compat_3",
         "flake-parts": "flake-parts",
-        "git-hooks": "git-hooks_3",
+        "git-hooks": "git-hooks_2",
         "nixpkgs": [
           "nixpkgs"
         ]
@@ -495,7 +423,7 @@
     },
     "nixos-wsl": {
       "inputs": {
-        "flake-compat": "flake-compat_5",
+        "flake-compat": "flake-compat_4",
         "nixpkgs": [
           "nixpkgs"
         ]
@@ -601,7 +529,7 @@
     },
     "pre-commit": {
       "inputs": {
-        "flake-compat": "flake-compat_3",
+        "flake-compat": "flake-compat_2",
         "nixpkgs": [
           "lanzaboote",
           "nixpkgs"
@@ -666,8 +594,7 @@
         "caelestia-shell": "caelestia-shell",
         "catppuccin": "catppuccin",
         "darwin": "darwin",
-        "develop-templates": "develop-templates",
-        "git-hooks": "git-hooks_2",
+        "git-hooks": "git-hooks",
         "home-manager": "home-manager",
         "impermanence": "impermanence",
         "kimi-code": "kimi-code",
@@ -699,182 +626,6 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "templates-colmena-config": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796294116,
-        "narHash": "sha256-20hB2147d5wL/PePwjWSDWYBpukv0z6p4WP66OfYT7M=",
-        "owner": "nixcafe-develop",
-        "repo": "colmena-config",
-        "rev": "eaafe30a73bded5a2632448490acd8177b2a0a1f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "colmena-config",
-        "type": "github"
-      }
-    },
-    "templates-java": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796288041,
-        "narHash": "sha256-b5m20oe50eAJ8nZikETbpAaSvIiXnzVrLTd3JD1USiI=",
-        "owner": "nixcafe-develop",
-        "repo": "java",
-        "rev": "4924ff0bcddd8b2572b33f0265075d63e4943056",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "java",
-        "type": "github"
-      }
-    },
-    "templates-kotlin": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796288046,
-        "narHash": "sha256-doZS0S1uroKIuD3f3RYE6X8qwYAelCUc7Rvgw5qdUxg=",
-        "owner": "nixcafe-develop",
-        "repo": "kotlin",
-        "rev": "93b16e3e1941bdce43cc28ba7b28ca19342c303f",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "kotlin",
-        "type": "github"
-      }
-    },
-    "templates-latex": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796294071,
-        "narHash": "sha256-29hbjbUqIpIVMc5tf2n5Wt+5ihVQ8fUYaCWX+2zxojs=",
-        "owner": "nixcafe-develop",
-        "repo": "latex",
-        "rev": "3ad5483aa4ca13f1ea87a580cc3b1db2cb496d75",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "latex",
-        "type": "github"
-      }
-    },
-    "templates-nix": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796294065,
-        "narHash": "sha256-cZpWenkYJnqZRsm7qUdWEmY0nDegzK8qLUMGjO6gtn0=",
-        "owner": "nixcafe-develop",
-        "repo": "nix",
-        "rev": "4c9aa3a3e89bf497c5377cfc54a826325adcbb41",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "nix",
-        "type": "github"
-      }
-    },
-    "templates-nix-config": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796294111,
-        "narHash": "sha256-fbwD1UEdiFAJi9rwM+xtyf6Gs03algs5NGvxpds/0uk=",
-        "owner": "nixcafe-develop",
-        "repo": "nix-config",
-        "rev": "8936c41bee1a295bbb679b1ceeeae076fb9c6bd4",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "nix-config",
-        "type": "github"
-      }
-    },
-    "templates-node": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796294095,
-        "narHash": "sha256-XZKw+FcTVTJTV5HYMxPGf7nnty8W90VNPEvv1fReWNU=",
-        "owner": "nixcafe-develop",
-        "repo": "node",
-        "rev": "812464095906c9cf8859c68206d7859a4f988a1b",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "node",
-        "type": "github"
-      }
-    },
-    "templates-python": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796294083,
-        "narHash": "sha256-XmU0+jEhXLDHEQ1KVB1+cBu09HB2CX+qKhxG0WcYT5Y=",
-        "owner": "nixcafe-develop",
-        "repo": "python",
-        "rev": "dcc42f154b76bff198f6a07c8694e2822fcc33b7",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "python",
-        "type": "github"
-      }
-    },
-    "templates-rust": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796294089,
-        "narHash": "sha256-vjtyjAUuqvvbSNEMn7a+y3AGEtqIud8vjLg7CiZKOqQ=",
-        "owner": "nixcafe-develop",
-        "repo": "rust",
-        "rev": "e3fd24a5f2bcf89f4767a52d0c78c42c94459f53",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "rust",
-        "type": "github"
-      }
-    },
-    "templates-secrets": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796294106,
-        "narHash": "sha256-s8GCvA+0JKADAmzgFtGTuVC7jvnXXwwBbrNZxBKnLB8=",
-        "owner": "nixcafe-develop",
-        "repo": "nix-secrets",
-        "rev": "1fc89b139a4bb3980bbc186adf133a82d24b15db",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "nix-secrets",
-        "type": "github"
-      }
-    },
-    "templates-typst": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796294077,
-        "narHash": "sha256-13AGvBYzznc6hEb3G0gLjSpg+Sk5FZwGX/Ao/OmW6pk=",
-        "owner": "nixcafe-develop",
-        "repo": "typst",
-        "rev": "2396b850a24b4d9b23626ec844526fae3ca0db78",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixcafe-develop",
-        "repo": "typst",
         "type": "github"
       }
     },

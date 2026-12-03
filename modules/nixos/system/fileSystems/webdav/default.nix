@@ -16,7 +16,6 @@ let
 
   cfg = config.${namespace}.system.fileSystems.webdav;
 
-  # type
   webdavType = types.submodule (
     { name, ... }:
     {
@@ -24,12 +23,12 @@ let
         url = mkOption {
           type = str;
           default = "";
-          description = "Base URL of the WebDAV server (e.g. https://cloud.example.com/remote.php/dav/files/user).";
+          description = "Base URL of the WebDAV server.";
         };
         mounts = mkOption {
           type = attrsOf (mountType name);
           default = { };
-          description = "WebDAV bindings mapping mount names to their mount configuration.";
+          description = "WebDAV mounts, keyed by mount name.";
         };
       };
     }
@@ -43,7 +42,7 @@ let
           path = mkOption {
             type = str;
             default = "";
-            description = "Path under the base URL to mount (e.g. /documents).";
+            description = "Path below the base URL to mount, for example `/documents`.";
           };
           mountPoint = mkOption {
             type = str;
@@ -53,18 +52,17 @@ let
           autoMountOpts = mkOption {
             type = str;
             default = "x-systemd.automount,noauto,x-systemd.idle-timeout=60,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
-            description = "Systemd automount options to prevent hanging on network split.";
+            description = "systemd automount options that keep the mount from hanging when the server is unreachable.";
           };
           extraOptions = mkOption {
             type = listOf str;
             default = [ ];
-            description = "Extra davfs2 mount options for this mount.";
+            description = "Additional davfs2 mount options.";
           };
         };
       }
     );
 
-  # object
   toFileSystem =
     _: value:
     (mapAttrs' (
@@ -78,11 +76,11 @@ let
 in
 {
   options.${namespace}.system.fileSystems.webdav = with types; {
-    enable = lib.mkEnableOption "webdav client (davfs2)";
+    enable = lib.mkEnableOption "WebDAV mounts through davfs2";
     client = mkOption {
       type = attrsOf webdavType;
       default = { };
-      description = "WebDAV client server configurations keyed by server name.";
+      description = "WebDAV servers to mount from, keyed by name.";
     };
   };
 

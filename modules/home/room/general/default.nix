@@ -12,7 +12,7 @@ let
 in
 {
   options.${namespace}.room.general = {
-    enable = lib.mkEnableOption "room general";
+    enable = lib.mkEnableOption "the general room";
   };
 
   config = lib.mkIf cfg.enable {
@@ -24,8 +24,7 @@ in
           atuin = mkDefaultEnabled;
           direnv = mkDefaultEnabled;
           starship = mkDefaultEnabled;
-          # darwin config
-          powershell = mkDefaultEnabled;
+          powershell = mkDefaultEnabled; # Darwin only
         };
 
         tool = {
@@ -45,9 +44,8 @@ in
           yazi = mkDefaultEnabled;
         };
 
-        # linux config
-        disk = mkDefaultEnabled;
-        misc = mkDefaultEnabled;
+        disk = mkDefaultEnabled; # Linux only
+        misc = mkDefaultEnabled; # Linux only
       };
     };
   };

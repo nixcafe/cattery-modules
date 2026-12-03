@@ -26,8 +26,8 @@ in
       type = listOf package;
       default = [ pkgs.firectl ];
       description = ''
-        Extra packages installed for managing Firecracker microVMs.
-        `firectl` is included by default as a convenient launcher.
+        Extra packages for managing Firecracker microVMs. Includes the
+        `firectl` launcher by default.
       '';
     };
     user = mkOption {
@@ -43,23 +43,23 @@ in
     stateDir = mkOption {
       type = path;
       default = "/var/lib/firecracker";
-      description = "Directory for Firecracker VM images, kernels, and runtime state.";
+      description = "Directory for Firecracker VM images, kernels and runtime state.";
     };
     enableKVM = mkOption {
       type = bool;
       default = true;
       description = ''
-        Load the KVM kernel modules, create the `kvm` group, and add the
-        Firecracker user to it. Disable this when the host already manages
-        `/dev/kvm` or when running inside a guest without nested virtualization.
+        Whether to load the KVM kernel modules, create the `kvm` group and add
+        the Firecracker user to it. Disable this when the host already manages
+        {file}`/dev/kvm` or runs as a guest without nested virtualization.
       '';
     };
     kernelModules = mkOption {
       type = listOf str;
       default = [ "kvm" ];
       description = ''
-        Kernel modules to load for Firecracker. On x86_64 hosts you may need
-        to add `kvm_intel` or `kvm_amd` explicitly, depending on the CPU.
+        Kernel modules loaded for Firecracker. x86_64 hosts may also need
+        `kvm_intel` or `kvm_amd`, depending on the CPU.
       '';
     };
   };

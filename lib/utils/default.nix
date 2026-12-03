@@ -14,28 +14,18 @@ let
   inherit (lib.strings) escapeC normalizePath;
 in
 {
-  findNixPaths =
-    dir:
-    builtins.map (f: (dir + "/${f}")) (
-      builtins.filter (file: builtins.match ".+\\.nix" file != null) (
-        builtins.attrNames (builtins.readDir dir)
-      )
-    );
-
+  # The last two labels of a domain. Single-label names are returned as is.
   getRootDomain =
     domain:
     let
       names = splitString "." domain;
       length = builtins.length names;
-      root = sublist (length - 2) (length - 1) names;
     in
-    concatStringsSep "." root;
+    if length < 2 then domain else concatStringsSep "." (sublist (length - 2) 2 names);
 
-  # see: https://github.com/NixOS/nixpkgs/blob/master/nixos/lib/utils.nix
-  # Escape a path according to the systemd rules. FIXME: slow
-  # The rules are described in systemd.unit(5) as follows:
-  # The escaping algorithm operates as follows: given a string, any "/" character is replaced by "-", and all other characters which are not ASCII alphanumerics, ":", "_" or "." are replaced by C-style "\x2d" escapes. In addition, "." is replaced with such a C-style escape when it would appear as the first character in the escaped string.
-  # When the input qualifies as absolute file system path, this algorithm is extended slightly: the path to the root directory "/" is encoded as single dash "-". In addition, any leading, trailing or duplicate "/" characters are removed from the string before transformation. Example: /foo//bar/baz/ becomes "foo-bar-baz".
+  # Escape a path following the rules in systemd.unit(5), for example
+  # "/foo//bar/baz/" becomes "foo-bar-baz". Copied from nixpkgs
+  # `nixos/lib/utils.nix`.
   escapeSystemdPath =
     s:
     let

@@ -10,9 +10,11 @@ let
 in
 {
   options.${namespace}.apps.game.gale = {
-    enable = lib.mkEnableOption "gale";
-    persistence = lib.mkEnableOption "add files and directories to impermanence" // {
+    enable = lib.mkEnableOption "Gale";
+    persistence = lib.mkOption {
+      type = lib.types.bool;
       default = true;
+      description = "Whether to persist the state of this module with impermanence.";
     };
   };
 

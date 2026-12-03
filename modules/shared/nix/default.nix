@@ -2,7 +2,6 @@
   config,
   lib,
   namespace,
-  inputs,
   purr,
   ...
 }:
@@ -13,18 +12,22 @@ let
 in
 {
   options.${namespace}.nix = {
-    enable = lib.mkEnableOption "nix";
+    enable = lib.mkEnableOption "the Nix configuration";
   };
 
   config = lib.mkIf cfg.enable {
     nix = {
-      optimise.automatic = isLinux;
+      # Above the `mkDefault false` of the NixOS container profile, below plain definitions.
+      optimise.automatic = lib.mkOverride 900 true;
       registry = {
-        # use: `nix flake init -t beans#<name>`
-        beans.flake = inputs.develop-templates;
+        # Usage: `nix flake init -t beans#<name>`
+        beans.to = {
+          type = "github";
+          owner = "nixcafe";
+          repo = "develop-templates";
+        };
       };
       settings = {
-        # enable flakes support
         experimental-features = [
           "nix-command"
           "flakes"

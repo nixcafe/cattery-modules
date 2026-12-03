@@ -1,0 +1,565 @@
+# nix-darwin hosts (aarch64-darwin), evaluated from any platform.
+{
+  lib,
+  inputs,
+  helpers,
+  ...
+}:
+let
+  inherit (inputs) self;
+  inherit (helpers)
+    assertEq
+    assertFalse
+    assertSubset
+    assertTrue
+    darwinSystem
+    evalDarwin
+    evalHome
+    failedAssertions
+    linuxSystem
+    mkSuite
+    namespace
+    test
+    thirdPartyModules
+    ;
+
+  # A login shell, which the shared user module adds to `environment.shells`.
+  withShell = {
+    ${namespace}.user.settings.defaultUserShell = "zsh";
+  };
+
+  plain = evalDarwin { modules = [ withShell ]; };
+
+  dev = evalDarwin {
+    modules = [
+      withShell
+      {
+        ${namespace} = {
+          room.desktop.dev.enable = true;
+          brew.casks = [ "iina" ];
+          services.openssh.enable = true;
+          home.extraOptions.home.sessionVariables.CATTERY = "1";
+        };
+      }
+    ];
+  };
+  cfg = dev.config;
+
+  root = evalDarwin {
+    user = "root";
+    modules = [ withShell ];
+  };
+
+  # Headless Mac mini with the VPN services.
+  server = evalDarwin {
+    modules = [
+      {
+        ${namespace} = {
+          room.server.enable = true;
+          services = {
+            wg-quick.configNames = [ "wg0" ];
+            sing-box = {
+              enable = true;
+              settings.log.level = "info";
+            };
+          };
+        };
+      }
+    ];
+  };
+  srv = server.config;
+  srvPkgs = server._module.args.pkgs;
+  wg = srv.launchd.daemons.wg-quick-wg0.serviceConfig;
+  wgPlist = srv.environment.launchDaemons."org.nixos.wg-quick-wg0.plist".text;
+  singBox = srv.launchd.daemons.sing-box.serviceConfig;
+  packageNames = map lib.getName srv.environment.systemPackages;
+
+  # Explicit module options next to direct upstream definitions, which win
+  # over the cattery defaults.
+  custom = evalDarwin {
+    modules = [
+      {
+        ${namespace} = {
+          brew = {
+            enable = true;
+            taps = [ "apple/apple" ];
+            masApps.Xcode = 497799835;
+            cleanup = "zap";
+            extraOptions.global.autoUpdate = false;
+          };
+          system = {
+            sudoTouch = {
+              enable = true;
+              reattach = true;
+              watchIdAuth = true;
+            };
+            power = {
+              enable = true;
+              sleep = {
+                display = 10;
+                allowSleepByPowerButton = false;
+              };
+              extraOptions.restartAfterFreeze = false;
+            };
+          };
+          nix.enable = true;
+          services.sing-box = {
+            enable = true;
+            settings.outbounds = [ { password._secret = "/run/secrets/sing-box"; } ];
+          };
+        };
+        homebrew.onActivation.autoUpdate = false;
+        security.pam.services.sudo_local.touchIdAuth = false;
+        nix.optimise.automatic = false;
+        users.users.cat.uid = 502;
+        system.primaryUser = "admin";
+      }
+    ];
+  };
+  cst = custom.config;
+
+  # Standalone Home Manager on macOS and Linux.
+  homeWith =
+    system:
+    (evalHome {
+      inherit system;
+      modules = [
+        {
+          ${namespace}.cli-apps = {
+            cloudflared.enable = true;
+            dev-kit.git.enable = true;
+          };
+        }
+      ];
+    }).config;
+  darwinHome = homeWith darwinSystem;
+  linuxHome = homeWith linuxSystem;
+  homePackages = home: map lib.getName home.home.packages;
+
+  standalone = evalDarwin {
+    withPurr = false;
+    bundle = thirdPartyModules "darwin" ++ [
+      self.darwinModules.brew
+      self.darwinModules.secrets
+    ];
+    modules = [
+      {
+        system.primaryUser = "cat";
+        ${namespace} = {
+          brew.enable = true;
+          secrets = {
+            secretsPath = "/secrets";
+            hosts.global.files.token = { };
+          };
+        };
+      }
+    ];
+  };
+in
+mkSuite {
+  evaluation = [
+    (test "has no failing assertions" (assertEq (failedAssertions plain) [ ]))
+    (test "has no warnings" (assertEq plain.config.warnings [ ]))
+    (test "instantiates the darwin system" (assertTrue (lib.hasSuffix ".drv" plain.system.drvPath)))
+    (test "evaluates for aarch64-darwin" (
+      assertEq plain.config.nixpkgs.hostPlatform.system "aarch64-darwin"
+    ))
+  ];
+
+  user = [
+    (test "creates the macOS user" (
+      assertSubset plain.config.users.users.cat {
+        uid = 501;
+        home = "/Users/cat";
+      }
+    ))
+    (test "uses the login shell from settings" (
+      assertEq (lib.getName plain.config.users.users.cat.shell) "zsh"
+    ))
+    (test "makes the user the primary user" (assertEq plain.config.system.primaryUser "cat"))
+    (test "keeps root in /var/root" (assertEq root.config.users.users.root.home "/var/root"))
+    (test "gives root UID 0" (assertEq root.config.users.users.root.uid 0))
+    (test "lets hosts override the UID" (
+      assertEq
+        [
+          cst.users.users.cat.uid
+          cst.${namespace}.user.uid
+        ]
+        [ 502 502 ]
+    ))
+    (test "lets hosts override the primary user" (assertEq cst.system.primaryUser "admin"))
+  ];
+
+  homeManager = [
+    (test "injects the user into the bridged home" (
+      assertSubset plain.config.home-manager.users.cat.home {
+        username = "cat";
+        homeDirectory = "/Users/cat";
+      }
+    ))
+    (test "forwards home.extraOptions" (
+      assertEq cfg.home-manager.users.cat.home.sessionVariables.CATTERY "1"
+    ))
+  ];
+
+  rooms = [
+    (test "desktop.dev has no failing assertions" (assertEq (failedAssertions dev) [ ]))
+    (test "desktop.dev instantiates the darwin system" (
+      assertTrue (lib.hasSuffix ".drv" dev.system.drvPath)
+    ))
+    (test "desktop.dev enables basis and FIDO2" (
+      assertEq
+        [
+          cfg.${namespace}.room.basis.enable
+          cfg.${namespace}.cli-apps.security.fido2.enable
+        ]
+        [ true true ]
+    ))
+    (test "basis enables Homebrew with the requested casks" (
+      assertEq
+        {
+          inherit (cfg.homebrew) enable;
+          casks = map (c: c.name) cfg.homebrew.casks;
+        }
+        {
+          enable = true;
+          casks = [ "iina" ];
+        }
+    ))
+    (test "basis enables Touch ID for sudo" (
+      assertTrue cfg.security.pam.services.sudo_local.touchIdAuth
+    ))
+    (test "basis raises the open files limit" (
+      assertTrue (lib.hasInfix "ulimit -n 4096" cfg.environment.extraInit)
+    ))
+    (test "enables sshd on request" (assertTrue cfg.services.openssh.enable))
+    (test "server has no failing assertions" (assertEq (failedAssertions server) [ ]))
+    (test "server has no warnings" (assertEq srv.warnings [ ]))
+    (test "server instantiates the darwin system" (
+      assertTrue (lib.hasSuffix ".drv" server.system.drvPath)
+    ))
+    (test "server enables nix, sshd, the ulimit and power settings" (
+      assertEq
+        [
+          srv.${namespace}.nix.enable
+          srv.${namespace}.services.openssh.enable
+          srv.services.openssh.enable
+          srv.${namespace}.cli-apps.openssh.enable
+          srv.${namespace}.system.ulimit.enable
+          srv.${namespace}.system.power.enable
+        ]
+        [ true true true true true true ]
+    ))
+    (test "server raises the open files limit" (
+      assertTrue (lib.hasInfix "ulimit -n 4096" srv.environment.extraInit)
+    ))
+    (test "server leaves out the desktop modules" (
+      assertEq
+        [
+          srv.${namespace}.room.basis.enable
+          srv.${namespace}.brew.enable
+          srv.${namespace}.system.sudoTouch.enable
+          srv.${namespace}.system.useful.enable
+          srv.${namespace}.system.fonts.enable
+          srv.homebrew.enable
+          srv.security.pam.services.sudo_local.touchIdAuth
+        ]
+        [
+          false
+          false
+          false
+          false
+          false
+          false
+          false
+        ]
+    ))
+    (test "server keeps the Finder defaults unset" (
+      assertEq srv.system.defaults.finder.AppleShowAllFiles null
+    ))
+  ];
+
+  power = [
+    (test "leaves the power settings unset by default" (
+      assertEq plain.config.power {
+        restartAfterPowerFailure = null;
+        restartAfterFreeze = null;
+        sleep = {
+          computer = null;
+          display = null;
+          harddisk = null;
+          allowSleepByPowerButton = null;
+        };
+      }
+    ))
+    (test "server restarts after failures and never sleeps" (
+      assertEq srv.power {
+        restartAfterPowerFailure = true;
+        restartAfterFreeze = true;
+        sleep = {
+          computer = "never";
+          display = null;
+          harddisk = "never";
+          allowSleepByPowerButton = null;
+        };
+      }
+    ))
+    (test "server writes the systemsetup calls" (
+      assertEq
+        (map (lib.flip lib.hasInfix srv.system.activationScripts.power.text) [
+          "systemsetup -setRestartPowerFailure \\\n  'on'"
+          "systemsetup -setRestartFreeze \\\n  'on'"
+          "systemsetup -setComputerSleep 'never'"
+          "systemsetup -setHardDiskSleep 'never'"
+        ])
+        [
+          true
+          true
+          true
+          true
+        ]
+    ))
+    (test "maps the options and merges extraOptions" (
+      assertEq cst.power {
+        restartAfterPowerFailure = null;
+        restartAfterFreeze = false;
+        sleep = {
+          computer = null;
+          display = 10;
+          harddisk = null;
+          allowSleepByPowerButton = false;
+        };
+      }
+    ))
+  ];
+
+  sudoTouch = [
+    (test "is a no-op when disabled" (
+      assertSubset plain.config.security.pam.services.sudo_local {
+        touchIdAuth = false;
+        reattach = false;
+        watchIdAuth = false;
+        text = "";
+      }
+    ))
+    (test "basis keeps reattach and Apple Watch off" (
+      assertSubset cfg.security.pam.services.sudo_local {
+        touchIdAuth = true;
+        reattach = false;
+        watchIdAuth = false;
+      }
+    ))
+    (test "maps reattach and watchIdAuth" (
+      assertSubset cst.security.pam.services.sudo_local {
+        reattach = true;
+        watchIdAuth = true;
+      }
+    ))
+    (test "lets direct sudo_local definitions win" (
+      assertFalse cst.security.pam.services.sudo_local.touchIdAuth
+    ))
+    (test "writes the reattach and Apple Watch PAM lines" (
+      assertEq
+        (map (lib.flip lib.hasInfix cst.security.pam.services.sudo_local.text) [
+          "pam_reattach.so"
+          "pam_watchid.so"
+          "pam_tid.so"
+        ])
+        [
+          true
+          true
+          false
+        ]
+    ))
+  ];
+
+  brew = [
+    (test "updates and upgrades on activation by default" (
+      assertSubset cfg.homebrew.onActivation {
+        autoUpdate = true;
+        upgrade = true;
+        cleanup = "none";
+      }
+    ))
+    (test "lets hosts override the activation defaults" (
+      assertSubset cst.homebrew.onActivation {
+        autoUpdate = false;
+        upgrade = true;
+        cleanup = "zap";
+      }
+    ))
+    (test "maps taps and Mac App Store apps" (
+      assertEq
+        {
+          taps = map (t: t.name) cst.homebrew.taps;
+          inherit (cst.homebrew) masApps;
+        }
+        {
+          taps = [ "apple/apple" ];
+          masApps.Xcode = 497799835;
+        }
+    ))
+    (test "writes taps and apps to the Brewfile" (
+      assertEq
+        (map (lib.flip lib.hasInfix cst.homebrew.brewfile) [
+          ''tap "apple/apple"''
+          ''mas "Xcode", id: 497799835''
+        ])
+        [
+          true
+          true
+        ]
+    ))
+    (test "merges extraOptions into homebrew" (assertFalse cst.homebrew.global.autoUpdate))
+  ];
+
+  useful = [
+    (test "sets the typed Finder defaults" (
+      assertSubset cfg.system.defaults.finder {
+        AppleShowAllFiles = true;
+        ShowExternalHardDrivesOnDesktop = false;
+        ShowHardDrivesOnDesktop = false;
+        ShowMountedServersOnDesktop = false;
+        ShowRemovableMediaOnDesktop = false;
+      }
+    ))
+    (test "sets the typed desktopservices defaults" (
+      assertEq cfg.system.defaults.desktopservices {
+        DSDontWriteNetworkStores = true;
+        DSDontWriteUSBStores = true;
+      }
+    ))
+    (test "keeps only untyped keys in CustomUserPreferences" (
+      assertEq (builtins.attrNames cfg.system.defaults.CustomUserPreferences) [
+        "com.apple.AdLib"
+        "com.apple.ImageCapture"
+        "com.apple.TimeMachine"
+      ]
+    ))
+  ];
+
+  wgQuick = [
+    (test "installs wireguard-go next to wireguard-tools" (
+      assertSubset
+        {
+          tools = lib.elem "wireguard-tools" packageNames;
+          go = lib.elem "wireguard-go" packageNames;
+        }
+        {
+          tools = true;
+          go = true;
+        }
+    ))
+    (test "puts the store paths on the daemon PATH" (
+      assertEq wg.EnvironmentVariables.PATH (
+        lib.concatStringsSep ":" [
+          "${srvPkgs.wireguard-tools}/bin"
+          "${srvPkgs.wireguard-go}/bin"
+          "/usr/bin"
+          "/bin"
+          "/usr/sbin"
+          "/sbin"
+        ]
+      )
+    ))
+    (test "has no unexpanded variables in the plist" (assertFalse (lib.hasInfix "$" wgPlist)))
+    (test "brings the interface up from /etc/wireguard" (
+      assertEq (lib.last wg.ProgramArguments) "/bin/wait4path /nix/store && exec ${srvPkgs.wireguard-tools}/bin/wg-quick up /etc/wireguard/wg0.conf"
+    ))
+    (test "retries until the interface is up" (
+      assertSubset wg {
+        KeepAlive.SuccessfulExit = false;
+        RunAtLoad = true;
+      }
+    ))
+    (test "logs below /var/log" (
+      assertSubset wg {
+        StandardOutPath = "/var/log/wg-quick-wg0.log";
+        StandardErrorPath = "/var/log/wg-quick-wg0.log";
+      }
+    ))
+  ];
+
+  singBox = [
+    (test "runs sing-box with the /etc config" (
+      assertEq singBox.ProgramArguments [
+        "/bin/sh"
+        "-c"
+        "/bin/wait4path /nix/store && exec ${lib.getExe srvPkgs.sing-box} -D /var/lib/sing-box run -c /etc/sing-box/config.json"
+      ]
+    ))
+    (test "keeps the daemon alive and logs below /var/log" (
+      assertSubset singBox {
+        KeepAlive = true;
+        RunAtLoad = true;
+        StandardOutPath = "/var/log/sing-box.log";
+        StandardErrorPath = "/var/log/sing-box.log";
+      }
+    ))
+    (test "installs the package" (assertTrue (lib.elem "sing-box" packageNames)))
+    (test "writes the settings to /etc/sing-box/config.json" (
+      assertEq (builtins.fromJSON srv.environment.etc."sing-box/config.json".text) {
+        log.level = "info";
+      }
+    ))
+    (test "rejects _secret settings" (
+      assertEq (failedAssertions custom) [
+        "${namespace}.services.sing-box.settings: `_secret` is only supported on Linux."
+      ]
+    ))
+  ];
+
+  home = [
+    (test "installs cloudflared on macOS" (
+      assertTrue (lib.elem "cloudflared" (homePackages darwinHome))
+    ))
+    (test "uses the macOS keychain for Git credentials" (
+      assertEq darwinHome.programs.git.settings.credential.helper "osxkeychain"
+    ))
+    (test "skips libsecret on macOS" (assertFalse (lib.elem "libsecret" (homePackages darwinHome))))
+    (test "keeps the libsecret helper on Linux" (
+      assertEq linuxHome.programs.git.settings.credential.helper "/etc/profiles/per-user/$(whoami)/bin/git-credential-libsecret"
+    ))
+  ];
+
+  nix = [
+    (test "collects garbage weekly through launchd" (
+      assertSubset cfg.nix.gc {
+        automatic = true;
+        options = "--delete-older-than 30d";
+        interval = {
+          Weekday = 1;
+          Hour = 4;
+          Minute = 0;
+        };
+      }
+    ))
+    (test "optimises the store through launchd" (
+      assertEq
+        [
+          cfg.nix.optimise.automatic
+          (cfg.launchd.daemons ? nix-optimise)
+        ]
+        [ true true ]
+    ))
+    (test "lets hosts turn store optimisation off" (assertFalse cst.nix.optimise.automatic))
+    (test "points the beans registry at develop-templates" (
+      assertEq cfg.nix.registry.beans.to {
+        type = "github";
+        owner = "nixcafe";
+        repo = "develop-templates";
+      }
+    ))
+  ];
+
+  standalone = [
+    (test "evaluates partial bundles without purr" (assertEq (failedAssertions standalone) [ ]))
+    (test "instantiates the darwin system" (
+      assertTrue (lib.hasSuffix ".drv" standalone.system.drvPath)
+    ))
+    (test "falls back to localhost for host secrets" (
+      assertEq standalone.config.${namespace}.secrets.hosts.global.files.token.secretName
+        "hosts/localhost/global/token"
+    ))
+  ];
+}

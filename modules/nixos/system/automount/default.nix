@@ -9,13 +9,15 @@ let
 in
 {
   options.${namespace}.system.automount = {
-    enable = lib.mkEnableOption "automount";
+    enable = lib.mkEnableOption "automounting of removable media";
   };
 
   config = lib.mkIf cfg.enable {
-    services.devmon.enable = true;
-    services.gvfs.enable = true;
-    services.udisks2.enable = true;
+    services = {
+      devmon.enable = true;
+      gvfs.enable = true;
+      udisks2.enable = true;
+    };
   };
 
 }

@@ -11,24 +11,26 @@ let
 in
 {
   options.${namespace}.services.netdata = with types; {
-    enable = lib.mkEnableOption "netdata monitoring";
+    enable = lib.mkEnableOption "Netdata monitoring";
     config = mkOption {
       type = attrs;
       default = { };
-      description = "Netdata configuration merged at services.netdata.config.";
+      description = "Netdata configuration assigned to {option}`services.netdata.config`.";
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.netdata NixOS options merged at top level.";
+      description = "Additional options merged into `services.netdata`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.netdata = {
-      enable = true;
-      inherit (cfg) config;
-    }
-    // cfg.extraOptions;
+    services.netdata = lib.mkMerge [
+      {
+        enable = true;
+        inherit (cfg) config;
+      }
+      cfg.extraOptions
+    ];
   };
 }

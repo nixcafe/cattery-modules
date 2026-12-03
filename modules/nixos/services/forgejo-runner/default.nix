@@ -17,7 +17,7 @@ let
 in
 {
   options.${namespace}.services.forgejo-runner = with types; {
-    enable = mkEnableOption "forgejo runner";
+    enable = mkEnableOption "the Forgejo Actions runner";
     package = mkPackageOption pkgs "forgejo-runner" { };
 
     instances = mkOption {
@@ -26,8 +26,10 @@ in
           { name, ... }:
           {
             options = {
-              enable = mkEnableOption "this Forgejo Runner instance" // {
+              enable = lib.mkOption {
+                type = lib.types.bool;
                 default = true;
+                description = "Whether to enable this Forgejo runner instance.";
               };
 
               url = mkOption {
@@ -61,11 +63,10 @@ in
                 type = path;
                 default = "/etc/forgejo-runner/${name}.token";
                 description = ''
-                  Path to a file containing the runner token (just the token,
-                  without a `TOKEN=` prefix). It is read through systemd
-                  `LoadCredential=`, so it only needs to be readable by root.
-                  Defaults to the agenix secret exposed by this module at
-                  `/etc/forgejo-runner/<name>.token`.
+                  Path to a file containing the bare runner token, without a
+                  `TOKEN=` prefix. systemd reads it as root through
+                  `LoadCredential=`. Defaults to the secret file installed by
+                  this module.
                 '';
               };
 
@@ -73,51 +74,53 @@ in
                 type = attrs;
                 default = { };
                 description = ''
-                  Extra settings merged into this instance's
-                  `services.forgejo-runner.instances.<name>.settings`.
+                  Settings merged into
+                  {option}`services.forgejo-runner.instances.<name>.settings`.
                 '';
               };
 
               extraOptions = mkOption {
                 type = attrs;
                 default = { };
-                description = "Extra options merged into this instance.";
+                description = "Additional options merged into `services.forgejo-runner.instances.<name>`.";
               };
             };
           }
         )
       );
       default = { };
-      description = "Forgejo Runner instances, keyed by instance name.";
+      description = "Forgejo runner instances, keyed by instance name.";
     };
 
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra options merged into `services.forgejo-runner`.";
+      description = "Additional options merged into `services.forgejo-runner`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.forgejo-runner = {
-      inherit (cfg) package;
+    services.forgejo-runner = lib.mkMerge [
+      {
+        inherit (cfg) package;
 
-      instances = lib.mapAttrs (
-        _name: value:
-        lib.recursiveUpdate {
-          inherit (value) enable;
+        instances = lib.mapAttrs (
+          _name: value:
+          lib.recursiveUpdate {
+            inherit (value) enable;
 
-          settings = lib.recursiveUpdate {
-            server.connections.default = {
-              inherit (value) url uuid;
-            };
-            runner.labels = value.labels;
-          } value.settings;
+            settings = lib.recursiveUpdate {
+              server.connections.default = {
+                inherit (value) url uuid;
+              };
+              runner.labels = value.labels;
+            } value.settings;
 
-          secrets.server.connections.default.token_url = value.tokenFile;
-        } value.extraOptions
-      ) cfg.instances;
-    }
-    // cfg.extraOptions;
+            secrets.server.connections.default.token_url = value.tokenFile;
+          } value.extraOptions
+        ) cfg.instances;
+      }
+      cfg.extraOptions
+    ];
   };
 }

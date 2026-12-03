@@ -14,18 +14,17 @@ let
 in
 {
   options.${namespace}.apps.winbox = {
-    enable = lib.mkEnableOption "winbox";
+    enable = lib.mkEnableOption "WinBox";
     package = lib.mkPackageOption pkgs "winbox" { };
     openFirewall = lib.mkOption {
-      description = ''
-        Whether to open ports for the MikroTik Neighbor Discovery protocol. Required for Winbox neighbor discovery.
-        (Only Linux)
-      '';
+      description = "Whether to open the firewall for MikroTik neighbor discovery. Only applies on Linux.";
       default = false;
       type = lib.types.bool;
     };
-    persistence = lib.mkEnableOption "add files and directories to impermanence" // {
+    persistence = lib.mkOption {
+      type = lib.types.bool;
       default = true;
+      description = "Whether to persist the state of this module with impermanence.";
     };
   };
 

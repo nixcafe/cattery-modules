@@ -9,11 +9,10 @@ let
 in
 {
   options.${namespace}.system.boot.binfmt = {
-    enable = lib.mkEnableOption "system binfmt";
+    enable = lib.mkEnableOption "aarch64-linux emulation through binfmt";
   };
 
   config = lib.mkIf cfg.enable {
-    # Enable binfmt emulation.
     boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
   };
 

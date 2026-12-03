@@ -12,22 +12,17 @@ let
 in
 {
   options.${namespace}.system.boot.grub = with types; {
-    enable = lib.mkEnableOption "boot grub";
+    enable = lib.mkEnableOption "the GRUB boot loader";
     device = mkOption {
       type = types.str;
-      description = ''
-        The device on which the GRUB boot loader will be installed.
-        Set to 'nodev' for EFI boot.
-      '';
+      description = "Device GRUB is installed on, or `nodev` on EFI systems.";
       default = "";
       example = "/dev/disk/by-id/wwn-0x500001234567890a";
     };
     configurationLimit = mkOption {
       type = int;
       default = 100;
-      description = ''
-        Maximum number of configurations in the GRUB menu.
-      '';
+      description = "Maximum number of generations in the GRUB menu.";
     };
   };
 

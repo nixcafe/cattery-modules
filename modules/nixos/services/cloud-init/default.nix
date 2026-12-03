@@ -11,20 +11,22 @@ let
 in
 {
   options.${namespace}.services.cloud-init = with types; {
-    enable = lib.mkEnableOption "cloud init";
-    network.enable = lib.mkEnableOption "cloud network init";
+    enable = lib.mkEnableOption "cloud-init";
+    network.enable = lib.mkEnableOption "network configuration by cloud-init";
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.cloud-init NixOS options merged at top level.";
+      description = "Additional options merged into `services.cloud-init`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.cloud-init = {
-      enable = true;
-      network.enable = cfg.network.enable;
-    }
-    // cfg.extraOptions;
+    services.cloud-init = lib.mkMerge [
+      {
+        enable = true;
+        network.enable = cfg.network.enable;
+      }
+      cfg.extraOptions
+    ];
   };
 }

@@ -12,10 +12,16 @@ let
 in
 {
   options.${namespace}.desktop.plasma = {
-    enable = lib.mkEnableOption "plasma";
-    useConnect = lib.mkEnableOption "kdeconnect";
-    persistence = lib.mkEnableOption "add files and directories to impermanence" // {
+    enable = lib.mkEnableOption "the KDE Plasma desktop";
+    useConnect = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Whether to enable KDE Connect.";
+    };
+    persistence = lib.mkOption {
+      type = lib.types.bool;
       default = true;
+      description = "Whether to persist the state of this module with impermanence.";
     };
   };
 
@@ -36,14 +42,13 @@ in
 
     programs.kdeconnect.enable = cfg.useConnect;
 
-    # sddm for login
+    # SDDM as the login manager
     services.displayManager.sddm = {
       enable = true;
       autoNumlock = true;
       wayland.enable = true;
     };
 
-    # plasma6
     services.desktopManager.plasma6.enable = true;
   };
 

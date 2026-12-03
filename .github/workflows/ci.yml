@@ -1,5 +1,8 @@
-name: "Check Nix flake on pull requests"
+name: "Check Nix flake"
 on:
+  push:
+    branches:
+      - "main"
   pull_request:
     branches:
       - "main"

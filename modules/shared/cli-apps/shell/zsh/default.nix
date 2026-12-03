@@ -12,13 +12,15 @@ let
 in
 {
   options.${namespace}.cli-apps.shell.zsh = {
-    enable = lib.mkEnableOption "zsh" // {
+    enable = lib.mkOption {
+      type = lib.types.bool;
       default = defaultUserShell == pkgs.zsh;
+      description = "Whether to enable zsh.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # create /etc/zshrc that loads the environment
+    # Creates /etc/zshrc, which loads the system environment.
     programs.zsh.enable = true;
   };
 

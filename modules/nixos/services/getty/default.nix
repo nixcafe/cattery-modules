@@ -15,20 +15,22 @@ in
     autologinUser = mkOption {
       type = types.nullOr types.str;
       default = config.${namespace}.user.name;
-      description = "Username to automatically log in on the console.";
+      description = "User to log in automatically on the console.";
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.getty NixOS options merged at top level.";
+      description = "Additional options merged into `services.getty`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.getty = {
-      inherit (cfg) autologinUser;
-    }
-    // cfg.extraOptions;
+    services.getty = lib.mkMerge [
+      {
+        inherit (cfg) autologinUser;
+      }
+      cfg.extraOptions
+    ];
   };
 
 }

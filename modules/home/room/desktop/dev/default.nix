@@ -12,8 +12,12 @@ let
 in
 {
   options.${namespace}.room.desktop.dev = {
-    enable = lib.mkEnableOption "room desktop dev";
-    allDevKit = lib.mkEnableOption "enable all dev-kit apps";
+    enable = lib.mkEnableOption "the desktop dev room";
+    allDevKit = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Whether to enable every dev-kit module.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -22,13 +26,19 @@ in
 
       apps = {
         instant-messengers = mkDefaultEnabled;
-        jetbrains = mkDefaultEnabled;
         code-cursor = mkDefaultEnabled;
         antigravity-hub = mkDefaultEnabled;
         antigravity-ide = mkDefaultEnabled;
         opencode-desktop = mkDefaultEnabled;
+        thunderbird = mkDefaultEnabled; # Linux only
+        science = mkDefaultEnabled; # Linux only
+        video = mkDefaultEnabled; # Linux only
+        iina = mkDefaultEnabled; # Darwin only
       };
       cli-apps = {
+        cloudflared = mkDefaultEnabled;
+        warp = mkDefaultEnabled; # Linux only
+        android = mkDefaultEnabled; # Darwin only
 
         database = {
           sqlite = mkDefaultEnabled;
@@ -83,26 +93,6 @@ in
           youtube = mkDefaultEnabled;
         };
       };
-
-      # linux config
-      apps = {
-        thunderbird = mkDefaultEnabled;
-        science = mkDefaultEnabled;
-        video = mkDefaultEnabled;
-      };
-      cli-apps = {
-        cloudflared = mkDefaultEnabled;
-        warp = mkDefaultEnabled;
-      };
-
-      # darwin config
-      apps = {
-        iina = mkDefaultEnabled;
-      };
-      cli-apps = {
-        android = mkDefaultEnabled;
-      };
-
     };
   };
 }

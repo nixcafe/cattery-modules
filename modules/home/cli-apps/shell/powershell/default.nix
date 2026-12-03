@@ -1,0 +1,20 @@
+{
+  config,
+  pkgs,
+  lib,
+  namespace,
+  ...
+}:
+let
+  inherit (pkgs.stdenv.hostPlatform) isDarwin;
+
+  cfg = config.${namespace}.cli-apps.shell.powershell;
+in
+{
+  options.${namespace}.cli-apps.shell.powershell = {
+    enable = lib.mkEnableOption "PowerShell";
+  };
+
+  config = lib.mkIf (cfg.enable && isDarwin) { home.packages = with pkgs; [ powershell ]; };
+
+}

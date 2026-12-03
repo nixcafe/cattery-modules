@@ -15,14 +15,16 @@ in
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.cron NixOS options merged at top level.";
+      description = "Additional options merged into `services.cron`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.cron = {
-      enable = true;
-    }
-    // cfg.extraOptions;
+    services.cron = lib.mkMerge [
+      {
+        enable = true;
+      }
+      cfg.extraOptions
+    ];
   };
 }

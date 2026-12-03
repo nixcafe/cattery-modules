@@ -16,18 +16,17 @@ let
 
   cfg = config.${namespace}.system.fileSystems.nfs;
 
-  # type
   nfsType = types.submodule (_: {
     options = with types; {
       server = mkOption {
         type = str;
         default = "";
-        description = "NFS server host or IP address.";
+        description = "Hostname or IP address of the NFS server.";
       };
       mounts = mkOption {
         type = attrsOf mountType;
         default = { };
-        description = "NFS export bindings mapping export names to their mount configuration.";
+        description = "NFS mounts, keyed by mount name.";
       };
     };
   });
@@ -38,7 +37,7 @@ let
         export = mkOption {
           type = str;
           default = "";
-          description = "Remote export path on the NFS server (e.g. /export/data).";
+          description = "Exported path on the NFS server, for example {file}`/export/data`.";
         };
         mountPoint = mkOption {
           type = str;
@@ -48,18 +47,17 @@ let
         autoMountOpts = mkOption {
           type = str;
           default = "x-systemd.automount,noauto,x-systemd.idle-timeout=60,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
-          description = "Systemd automount options to prevent hanging on network split.";
+          description = "systemd automount options that keep the mount from hanging when the server is unreachable.";
         };
         extraOptions = mkOption {
           type = listOf str;
           default = [ ];
-          description = "Extra NFS mount options for this mount.";
+          description = "Additional NFS mount options.";
         };
       };
     }
   );
 
-  # object
   toFileSystem =
     _: value:
     (mapAttrs' (
@@ -73,11 +71,11 @@ let
 in
 {
   options.${namespace}.system.fileSystems.nfs = with types; {
-    enable = lib.mkEnableOption "nfs client";
+    enable = lib.mkEnableOption "NFS mounts";
     client = mkOption {
       type = attrsOf nfsType;
       default = { };
-      description = "NFS client server configurations keyed by server name.";
+      description = "NFS servers to mount from, keyed by name.";
     };
   };
 

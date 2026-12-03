@@ -12,11 +12,11 @@ let
 in
 {
   options.${namespace}.system.locale = with types; {
-    enable = lib.mkEnableOption "locale";
+    enable = lib.mkEnableOption "locale settings";
     defaultLocale = mkOption {
       type = str;
       default = user.settings.defaultLocale or "en_US.UTF-8";
-      description = "The default locale to use for the system.";
+      description = "Default locale of the system.";
     };
   };
 

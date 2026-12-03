@@ -10,7 +10,7 @@ let
 in
 {
   options.${namespace}.cli-apps.openssh = {
-    enable = lib.mkEnableOption "openssh";
+    enable = lib.mkEnableOption "the OpenSSH client";
   };
 
   config = lib.mkIf cfg.enable {

@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.desktop.niri = {
-    enable = lib.mkEnableOption "niri";
+    enable = lib.mkEnableOption "the niri compositor";
   };
 
   config = lib.mkIf cfg.enable {
@@ -19,7 +19,6 @@ in
       desktop.addons.xdg-portal = mkDefaultEnabled;
     };
 
-    # niri compositor and wayland session
     programs.niri.enable = true;
   };
 }

@@ -11,21 +11,22 @@ let
 in
 {
   options.${namespace}.services.docker = with types; {
-    enable = lib.mkEnableOption "docker";
+    enable = lib.mkEnableOption "Docker";
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra virtualisation.docker NixOS options merged at top level.";
+      description = "Additional options merged into `virtualisation.docker`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # the program that i have to use to do any work
-    virtualisation.docker = {
-      enable = true;
-      storageDriver = if config.boot.isContainer then null else "btrfs";
-    }
-    // cfg.extraOptions;
+    virtualisation.docker = lib.mkMerge [
+      {
+        enable = true;
+        storageDriver = if config.boot.isContainer then null else "btrfs";
+      }
+      cfg.extraOptions
+    ];
 
     users.users.${config.${namespace}.user.name} = {
       extraGroups = [ "docker" ];

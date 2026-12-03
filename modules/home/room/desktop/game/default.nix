@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.room.desktop.game = {
-    enable = lib.mkEnableOption "room desktop game";
+    enable = lib.mkEnableOption "the desktop game room";
   };
 
   config = lib.mkIf cfg.enable {
@@ -20,11 +20,7 @@ in
 
       apps = {
         instant-messengers = mkDefaultEnabled;
-      };
-
-      # linux config
-      apps = {
-        game = mkDefaultEnabled;
+        game = mkDefaultEnabled; # Linux only
       };
     };
   };

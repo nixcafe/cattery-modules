@@ -6,8 +6,4 @@ in
   mkDefaultEnabled = {
     enable = mkDefault true;
   };
-
-  mkDefaultDisabled = {
-    enable = mkDefault false;
-  };
 }

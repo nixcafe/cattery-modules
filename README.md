@@ -1,6 +1,6 @@
 <h1 align="center">cattery-modules</h1>
 <p align="center">
-  Nix modules for NixOS, home-manager, and nix-darwin. Enable a room to configure a system, or pick individual modules.
+  NixOS, Home Manager and nix-darwin modules under one <code>cattery</code> namespace.
   <br />
   <a href="https://cattery.nixcafe.org"><strong>cattery.nixcafe.org</strong></a>
 </p>
@@ -12,9 +12,11 @@
 
 ---
 
+cattery-modules is a flake of reusable modules for NixOS, Home Manager and nix-darwin, with platform support for NixOS-WSL and Proxmox LXC. Every option lives under `cattery`. A room enables a set of modules with `lib.mkDefault`, and every module can also be enabled on its own.
+
 ## Quick start
 
-Add the flake input and import the default NixOS module:
+Add the input and import the NixOS bundle:
 
 ```nix
 # flake.nix
@@ -33,139 +35,216 @@ Then enable a room:
 
 ```nix
 # configuration.nix
-{ ... }: {
+{
   cattery.room.desktop.dev.enable = true;
 }
 ```
 
-This enables the NixOS side of the room. The same room names exist in home-manager for user packages. Import `cattery-modules.homeModules.default` in your home-manager configuration and enable the room there as well:
+Home Manager has its own rooms with the same names. Import `homeModules.default` and enable the room there too:
 
 ```nix
-# home-manager configuration, with inputs passed through extraSpecialArgs
-{ inputs, ... }: {
+# Home Manager configuration, with inputs passed through extraSpecialArgs
+{ inputs, ... }:
+{
   imports = [ inputs.cattery-modules.homeModules.default ];
 
   cattery.room.desktop.dev.enable = true;
 }
 ```
 
-Rooms enable their submodules with `lib.mkDefault`, so individual settings override the room defaults.
+On a NixOS or nix-darwin host that also imports Home Manager, `cattery.home.extraOptions` forwards a Home Manager configuration to the primary user (`cattery.user.name`):
 
-## What is cattery?
-
-cattery-modules is a Nix flake that provides the `cattery` option namespace. It works with NixOS, home-manager, and nix-darwin, and includes modules for NixOS-WSL and Proxmox LXC.
-
-Rooms are bundles of modules. You can enable a room and use its defaults, or enable individual modules under the same namespace. The `modules/` tree currently contains 262 Nix module files, including room definitions and secret helpers. `nix flake check` evaluates all of them.
-
-## Room hierarchy
-
-NixOS rooms:
-
-```
-room.basis
-├─ room.general (basis + EFI boot)
-├─ room.container (basis + ACME, container boot)
-├─ room.server-mini (basis + ACME, optional cloud-init and qemu-guest)
-│  └─ room.server (basis + server-mini)
-│     └─ room.server.nas (server + Samba, NFS, optional ZFS, sanoid, syncoid, Beszel, netdata, iSCSI target)
-└─ room.desktop.basis (basis + automount, fcitx5, wireless, peripherals, fonts, FIDO2)
-   ├─ room.desktop.general (desktop.basis + EFI boot)
-   │  ├─ room.desktop.dev (desktop.general + Docker, VS Code server, YubiKey, binfmt)
-   │  └─ room.desktop.game (desktop.general + Steam)
-   └─ room.desktop.wsl (desktop.basis + WSL)
+```nix
+{
+  cattery.home.extraOptions = {
+    cattery.room.desktop.dev.enable = true;
+  };
+}
 ```
 
-home-manager rooms:
+## Flake outputs
 
-```
-room.basis
-├─ room.general (basis + shells and CLI tools)
-├─ room.container (basis + starship, acme-sh)
-├─ room.server-mini (basis + starship)
-│  └─ room.server (general + server-mini + acme-sh)
-│     └─ room.server.nas (server + disk tools)
-├─ room.desktop.basis (general + graphics, useful apps, XDG)
-│  ├─ room.desktop.general (desktop.basis + terminals, editors, browser)
-│  │  ├─ room.desktop.dev (desktop.general + JetBrains, dev kits, CLI tools)
-│  │  └─ room.desktop.game (desktop.general + messengers, game apps)
-│  └─ room.desktop.wsl (desktop.basis)
-└─ room.game (basis + editors, messengers, video, game apps)
-```
-
-nix-darwin rooms:
-
-```
-room.basis
-└─ room.desktop.dev (basis + FIDO2)
-```
-
-## Features
-
-- Rooms bundle related modules and enable them with `lib.mkDefault`.
-- Modules for NixOS, home-manager, and nix-darwin, plus platform modules for NixOS-WSL and Proxmox LXC.
-- Theming, desktop, gaming, server, development, shell, security, and secret-management modules.
-- agenix helpers for services such as nginx, PostgreSQL, Forgejo, WireGuard, and cloudflared.
-- Impermanence support for NixOS and home-manager, including XDG user directories and the Projects directory.
-- Modules that wrap another service or program often expose an `extraOptions` attribute for configuration that is merged into the wrapped module.
-
-## Module categories
-
-| Category | Highlights |
+| Output | Contents |
 |---|---|
-| **Theming** | Catppuccin for NixOS and home-manager, plus charm-cat and caelestia Hyprland themes |
-| **Desktop** | Hyprland, Niri, GNOME, KDE Plasma, LightDM |
-| **Gaming** | Steam, Gale, AMD GPU, PipeWire low-latency |
-| **Security** | agenix, impermanence, Secure Boot (lanzaboote), YubiKey, GPG |
-| **Services** | nginx, PostgreSQL, Forgejo, Gitea, Tailscale, Vaultwarden, Docker, Kubernetes, K3s |
-| **Dev tools** | VS Code, JetBrains, Ollama, and dev kits for C++, Go, Java, JavaScript, Lua, Nix, Rust, and WebAssembly |
-| **Shell and CLI** | fish, zsh, nushell, direnv, starship, atuin, yazi, neovim, helix |
-| **Platform** | NixOS-WSL, Proxmox LXC, nix-darwin |
+| `nixosModules` | `modules/nixos` and `modules/shared` |
+| `darwinModules` | `modules/darwin` and `modules/shared` |
+| `homeModules` | `modules/home` |
+| `lib.cattery` | `module`, `secrets` and `utils` helpers |
+| `formatter` | `nixfmt-tree` |
 
-## Picking individual modules
+Each module output has one attribute per top-level category directory, such as `nixosModules.services` or `homeModules.cli-apps`. The `default` attribute bundles every category together with the third-party modules the flake depends on (agenix, Home Manager, impermanence, catppuccin, lanzaboote and others).
 
-In a NixOS module:
+`homeModules` has `apps`, `cli-apps`, `desktop`, `room`, `secrets`, `services`, `system` and `user`, which are the category names `nixosModules` and `darwinModules` use as well. Both system outputs also get `home` and `nix` from `modules/shared`. NixOS adds `containers` and `security`, and nix-darwin adds `brew`. A Home Manager module that only works on one platform checks `pkgs.stdenv.hostPlatform.isLinux` or `isDarwin` in its `config`, so one `homeModules.default` works on both.
 
-```nix
-cattery = {
-  desktop.addons.catppuccin.enable = true;
-  desktop.hyprland.enable = true;
-  services.tailscale.enable = true;
-};
+## Rooms
+
+Rooms compose with `lib.mkDefault`. Enabling a child room turns on every ancestor room in the graph below, and you can disable or override any individual module on top.
+
+### NixOS
+
+```mermaid
+flowchart TD
+  basis["room.basis"]
+  general["room.general"]
+  container["room.container"]
+  server_mini["room.server-mini"]
+  server["room.server"]
+  nas["room.server.nas"]
+  desktop_basis["room.desktop.basis"]
+  desktop_general["room.desktop.general"]
+  desktop_dev["room.desktop.dev"]
+  desktop_game["room.desktop.game"]
+  desktop_wsl["room.desktop.wsl"]
+
+  basis --> general
+  basis --> container
+  basis --> server_mini --> server --> nas
+  basis --> desktop_basis
+  desktop_basis --> desktop_general
+  desktop_general --> desktop_dev
+  desktop_general --> desktop_game
+  desktop_basis --> desktop_wsl
 ```
 
-In a home-manager module:
+| Room | Adds |
+|---|---|
+| `room.basis` | Nix, OpenSSH, base CLI tools, locale and system defaults |
+| `room.general` | EFI boot |
+| `room.container` | ACME and container boot |
+| `room.server-mini` | ACME, optional `cloud-init` and `qemu-guest` |
+| `room.server` | Full server preset on top of `server-mini` |
+| `room.server.nas` | Samba, NFS, ZFS, sanoid, syncoid, Beszel, Netdata, iSCSI target |
+| `room.desktop.basis` | Automount, Fcitx5, wireless, peripherals, fonts, FIDO2 |
+| `room.desktop.general` | EFI boot for desktop hosts |
+| `room.desktop.dev` | Docker, VS Code server, YubiKey, binfmt |
+| `room.desktop.game` | Steam |
+| `room.desktop.wsl` | NixOS-WSL integration |
 
-```nix
-cattery = {
-  desktop.addons.catppuccin.enable = true;
-  desktop.hyprland.enable = true;
-  cli-apps.dev-kit.git.enable = true;
-  cli-apps.dev-kit.rust.enable = true;
-};
+### Home Manager
+
+```mermaid
+flowchart TD
+  basis["room.basis"]
+  general["room.general"]
+  container["room.container"]
+  server_mini["room.server-mini"]
+  game["room.game"]
+  server["room.server"]
+  nas["room.server.nas"]
+  desktop_basis["room.desktop.basis"]
+  desktop_general["room.desktop.general"]
+  desktop_dev["room.desktop.dev"]
+  desktop_game["room.desktop.game"]
+  desktop_wsl["room.desktop.wsl"]
+
+  basis --> general
+  basis --> container
+  basis --> server_mini
+  basis --> game
+  general --> server
+  server_mini --> server
+  server --> nas
+  general --> desktop_basis
+  desktop_basis --> desktop_general
+  desktop_general --> desktop_dev
+  desktop_general --> desktop_game
+  desktop_basis --> desktop_wsl
 ```
 
-## Customizing rooms
+| Room | Adds |
+|---|---|
+| `room.basis` | Git, Nix tools, GitHub CLI, home-manager, nix-index |
+| `room.general` | Shells and everyday CLI tools |
+| `room.container` | Starship, acme.sh |
+| `room.server-mini` | Starship |
+| `room.server` | Combines `general` and `server-mini`, plus acme.sh |
+| `room.server.nas` | Disk tools |
+| `room.desktop.basis` | Graphics, desktop apps, XDG, `wl-clipboard` (Linux) |
+| `room.desktop.general` | WezTerm, VS Code, Zed, browser |
+| `room.desktop.dev` | Editors, cloud tools, AI coding tools |
+| `room.desktop.game` | Messengers and game launchers |
+| `room.desktop.wsl` | WSL desktop preset |
+| `room.game` | Standalone game preset (editors, messengers, video, game launchers) |
 
-Room submodules are enabled with `lib.mkDefault`, so your overrides take precedence. This example is for a home-manager module:
+### nix-darwin
+
+```mermaid
+flowchart LR
+  basis["room.basis"] --> desktop_dev["room.desktop.dev"]
+  server["room.server"]
+```
+
+| Room | Adds |
+|---|---|
+| `room.basis` | Homebrew, Touch ID sudo, macOS defaults, fonts, Nix, OpenSSH client |
+| `room.desktop.dev` | FIDO2 on top of `basis` |
+| `room.server` | Headless Mac (e.g. Mac mini): Nix, OpenSSH server and client, `ulimit`, `system.power` (restart on power failure or freeze, sleep disabled). Leaves out Homebrew, Touch ID, macOS defaults and fonts |
+
+Some room members are platform specific. They are enabled on every platform but only take effect where they apply. The Home Manager `room.desktop.dev` leaves out the language toolchains and JetBrains IDEs. Set `cattery.room.desktop.dev.allDevKit = true` for every `cli-apps.dev-kit` module and `cattery.apps.jetbrains.enable = true` for the IDEs.
+
+## Using individual modules
+
+Rooms set their defaults with `lib.mkDefault`, so plain definitions win:
 
 ```nix
-cattery.room.desktop.dev.enable = true;
-cattery.apps.jetbrains.enable = false;    # use another IDE instead
-cattery.desktop.hyprland.enable = false;  # use Niri instead
-cattery.desktop.niri.enable = true;
+{
+  cattery = {
+    room.desktop.dev.enable = true;
+    desktop.hyprland.enable = false;
+    desktop.niri.enable = true;
+    cli-apps.dev-kit.rust.enable = true;
+  };
+}
+```
+
+Modules that wrap an upstream program or service have an `extraOptions` option. It is merged into the upstream option with `lib.mkMerge`, so it accepts anything the upstream module accepts:
+
+```nix
+{
+  cattery.cli-apps.dev-kit.git.extraOptions = {
+    lfs.skipSmudge = true;
+  };
+}
+```
+
+Modules that keep state have a `persistence` option, `true` by default. When `cattery.system.impermanence` is enabled, their paths are added to the impermanence configuration.
+
+## Containers
+
+`cattery.containers.<name>` declares a NixOS container. By default the container imports `nixosModules.default` from this flake (`hostModules.modules`) and disables the `containers` category inside itself, so containers do not nest. Set `hostModules.enable = false` for a container without the cattery modules.
+
+## Nix configuration
+
+`cattery.nix` enables flakes, automatic garbage collection and automatic store optimisation. It also adds the `beans` registry entry for the nixcafe templates:
+
+```bash
+nix flake init -t beans#<name>
 ```
 
 ## Development
 
 ```bash
-nix develop     # dev shell with nixfmt, deadnix, statix
-nix flake check # run pre-commit hooks and evaluate every module file
-nix fmt         # format Nix files
+nix develop            # nixfmt, deadnix, statix, the pre-commit hooks and the tools below
+nix flake check        # pre-commit hooks, unit tests and module evaluation tests
+./tests/run-tests.sh   # one PASS or FAIL line per test, optional grep -E filter
+nix fmt                # format with nixfmt-tree
 ```
+
+Inside `nix develop`:
+
+```bash
+cattery-test [pattern]                      # tests/run-tests.sh from any directory of the checkout
+cattery-check-config <flake-dir> > a.json   # drvPath of every system, home and image of a consumer flake
+cattery-check-config <flake-dir> --diff a.json > b.json   # also lists the outputs that changed
+```
+
+`cattery-check-config` evaluates the consumer flake with `--override-input cattery-modules path:<checkout>` and `--no-write-lock-file`, so the consumer's `flake.lock` stays untouched. Run it before and after a change to see which hosts and homes it affects.
+
+See [AGENTS.md](AGENTS.md) for the repository layout and conventions.
 
 ## Documentation
 
-Documentation for the module catalog, rooms, secrets, and contributing is at [cattery.nixcafe.org](https://cattery.nixcafe.org).
+The module catalog, room details and the secrets guide are at [cattery.nixcafe.org](https://cattery.nixcafe.org).
 
 ## License
 

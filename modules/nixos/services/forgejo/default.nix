@@ -12,7 +12,7 @@ let
 in
 {
   options.${namespace}.services.forgejo = with types; {
-    enable = lib.mkEnableOption "forgejo";
+    enable = lib.mkEnableOption "Forgejo";
     dbBackend = mkOption {
       type = enum [
         "sqlite"
@@ -20,17 +20,21 @@ in
         "postgresql"
       ];
       default = "sqlite";
-      description = "To run forgejo after database service.";
+      description = "Database backend of Forgejo.";
     };
-    useWizard = lib.mkEnableOption "forgejo use host config";
+    useWizard = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to use {option}`configFile.settingsPath` instead of a generated configuration.";
+    };
     configFile = {
       settingsPath = mkOption {
         type = path;
         default = "/etc/forgejo/conf/app.ini";
         description = ''
-          If useWizard is enabled, the config files 
-          will be copied to ${config.services.forgejo.customDir}.
-          config manual ref: <https://forgejo.org/docs/latest/admin/config-cheat-sheet>
+          Path to the app.ini file copied into {option}`services.forgejo.customDir`
+          when {option}`useWizard` is enabled. See
+          <https://forgejo.org/docs/latest/admin/config-cheat-sheet>.
         '';
       };
     };
@@ -38,29 +42,29 @@ in
       type = attrs;
       default = { };
       description = ''
-        Forgejo settings passed directly to the service configuration.
+        Forgejo settings assigned to {option}`services.forgejo.settings`.
         See <https://forgejo.org/docs/latest/admin/config-cheat-sheet>.
       '';
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = ''
-        Extra options merged into the Forgejo service configuration.
-      '';
+      description = "Additional options merged into `services.forgejo`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.forgejo = {
-      inherit (cfg) enable useWizard settings;
-      database.type =
-        if cfg.dbBackend == "sqlite" then
-          "sqlite3"
-        else
-          (if cfg.dbBackend == "postgresql" then "postgres" else cfg.dbBackend);
-    }
-    // cfg.extraOptions;
+    services.forgejo = lib.mkMerge [
+      {
+        inherit (cfg) enable useWizard settings;
+        database.type =
+          if cfg.dbBackend == "sqlite" then
+            "sqlite3"
+          else
+            (if cfg.dbBackend == "postgresql" then "postgres" else cfg.dbBackend);
+      }
+      cfg.extraOptions
+    ];
 
     systemd.services.forgejo = lib.mkIf cfg.useWizard (
       let

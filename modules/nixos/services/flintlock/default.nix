@@ -22,7 +22,7 @@ let
 in
 {
   options.${namespace}.services.flintlock = with types; {
-    enable = mkEnableOption "Flintlock microVM lifecycle service";
+    enable = mkEnableOption "the Flintlock microVM service";
     package = mkPackageOption pkgs "flintlock" { };
     firecrackerPackage = mkPackageOption pkgs "firecracker" { };
     virtiofsdPackage = mkPackageOption pkgs "virtiofsd" { };
@@ -56,7 +56,7 @@ in
     enableHttp = mkOption {
       type = bool;
       default = false;
-      description = "Expose the gRPC API through Flintlock's HTTP gateway.";
+      description = "Whether to expose the gRPC API through the Flintlock HTTP gateway.";
     };
     httpEndpoint = mkOption {
       type = str;
@@ -68,19 +68,19 @@ in
       type = bool;
       default = true;
       description = ''
-        Run the API without TLS. This is convenient for a local-only
-        endpoint, but should be disabled before exposing Flintlock remotely.
+        Whether to serve the API without TLS. Disable this before exposing
+        Flintlock beyond the local host.
       '';
     };
     tlsCert = mkOption {
       type = nullOr path;
       default = null;
-      description = "TLS certificate used when `insecure` is false.";
+      description = "TLS certificate used when {option}`insecure` is false.";
     };
     tlsKey = mkOption {
       type = nullOr path;
       default = null;
-      description = "TLS private key used when `insecure` is false.";
+      description = "TLS private key used when {option}`insecure` is false.";
     };
 
     parentInterface = mkOption {
@@ -88,8 +88,8 @@ in
       default = null;
       example = "eth0";
       description = ''
-        Parent network interface for macvtap-backed microVM networking.
-        Exactly one of `parentInterface` and `bridgeName` must be set.
+        Parent network interface for macvtap based microVM networking.
+        Exactly one of {option}`parentInterface` and {option}`bridgeName` must be set.
       '';
     };
     bridgeName = mkOption {
@@ -97,20 +97,20 @@ in
       default = null;
       example = "br0";
       description = ''
-        Existing Linux bridge to attach microVM tap devices to.
-        Exactly one of `parentInterface` and `bridgeName` must be set.
+        Existing Linux bridge the microVM tap devices are attached to.
+        Exactly one of {option}`parentInterface` and {option}`bridgeName` must be set.
       '';
     };
 
     enableExecApi = mkOption {
       type = bool;
       default = false;
-      description = "Expose the guest exec API for running commands inside microVMs.";
+      description = "Whether to expose the guest exec API for running commands inside microVMs.";
     };
     enableSshProxyApi = mkOption {
       type = bool;
       default = false;
-      description = "Expose the SSH proxy API for tunneling into microVMs.";
+      description = "Whether to expose the SSH proxy API for tunneling into microVMs.";
     };
     verbosity = mkOption {
       type = int;
@@ -120,7 +120,7 @@ in
     extraFlags = mkOption {
       type = listOf str;
       default = [ ];
-      description = "Additional command-line flags passed to `flintlockd run`.";
+      description = "Additional command line flags passed to `flintlockd run`.";
     };
   };
 

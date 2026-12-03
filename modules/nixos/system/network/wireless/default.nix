@@ -9,12 +9,12 @@ let
 in
 {
   options.${namespace}.system.network.wireless = {
-    enable = lib.mkEnableOption "wireless";
+    enable = lib.mkEnableOption "wireless networking through iwd";
   };
 
   config = lib.mkIf cfg.enable {
     networking = {
-      wireless.iwd.enable = true; # Enables wireless support.
+      wireless.iwd.enable = true;
       networkmanager = {
         wifi.backend = "iwd";
       };

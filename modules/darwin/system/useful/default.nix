@@ -9,34 +9,37 @@ let
 in
 {
   options.${namespace}.system.useful = {
-    enable = lib.mkEnableOption "system useful";
+    enable = lib.mkEnableOption "opinionated macOS defaults";
   };
 
   config = lib.mkIf cfg.enable {
     system.defaults = {
       LaunchServices = {
-        LSQuarantine = false; # disable "this file was downloaded from the internet" warning
+        LSQuarantine = false; # No "downloaded from the internet" warning
       };
 
       NSGlobalDomain = {
         AppleShowAllExtensions = true;
       };
 
+      finder = {
+        AppleShowAllFiles = true;
+        ShowExternalHardDrivesOnDesktop = false;
+        ShowHardDrivesOnDesktop = false;
+        ShowMountedServersOnDesktop = false;
+        ShowRemovableMediaOnDesktop = false;
+      };
+
+      # No .DS_Store files on network or USB volumes
+      desktopservices = {
+        DSDontWriteNetworkStores = true;
+        DSDontWriteUSBStores = true;
+      };
+
+      # Keys without a typed nix-darwin option
       CustomUserPreferences = {
-        "com.apple.finder" = {
-          AppleShowAllFiles = true;
-          ShowExternalHardDrivesOnDesktop = false;
-          ShowHardDrivesOnDesktop = false;
-          ShowMountedServersOnDesktop = false;
-          ShowRemovableMediaOnDesktop = false;
-        };
-        "com.apple.desktopservices" = {
-          # avoid creating .DS_Store files on network or usb volumes
-          DSDontWriteNetworkStores = true;
-          DSDontWriteUSBStores = true;
-        };
         "com.apple.AdLib" = {
-          allowApplePersonalizedAdvertising = false; # why not
+          allowApplePersonalizedAdvertising = false;
         };
         "com.apple.TimeMachine".DoNotOfferNewDisksForBackup = true;
         "com.apple.ImageCapture".disableHotPlug = true;

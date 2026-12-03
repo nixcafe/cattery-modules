@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.room.desktop.game = {
-    enable = lib.mkEnableOption "room desktop game";
+    enable = lib.mkEnableOption "the desktop game room";
   };
 
   config = lib.mkIf cfg.enable {
@@ -23,7 +23,7 @@ in
       };
     };
 
-    # disable sudo password
+    # Passwordless sudo for wheel users
     security.sudo.wheelNeedsPassword = false;
   };
 }

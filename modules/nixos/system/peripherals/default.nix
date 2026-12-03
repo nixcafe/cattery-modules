@@ -9,33 +9,37 @@ let
 in
 {
   options.${namespace}.system.peripherals = {
-    enable = lib.mkEnableOption "peripherals";
+    enable = lib.mkEnableOption "printing, sound and Bluetooth support";
   };
 
   config = lib.mkIf cfg.enable {
-    # use CUPS for printing
-    services.printing.enable = true;
+    services = {
+      # Printing through CUPS
+      printing.enable = true;
 
-    # enable sound
-    services.pipewire = {
-      enable = true;
-      alsa.enable = true;
-      alsa.support32Bit = true;
-      pulse.enable = true;
-      # ref: https://github.com/fufexan/nix-gaming/#pipewire-low-latency
-      lowLatency.enable = true;
+      # Sound
+      pipewire = {
+        enable = true;
+        alsa.enable = true;
+        alsa.support32Bit = true;
+        pulse.enable = true;
+        # See https://github.com/fufexan/nix-gaming#pipewire-low-latency
+        lowLatency.enable = true;
+      };
+
+      # Bluetooth
+      blueman.enable = true;
+
+      # Location services
+      geoclue2.enable = true;
     };
     security.rtkit.enable = true;
 
-    # enable bluetooth
-    hardware.bluetooth.enable = true;
-    services.blueman.enable = true;
-
-    # opengl, graphics drivers
-    hardware.graphics.enable32Bit = true;
-
-    # enable location information services
-    services.geoclue2.enable = true;
+    hardware = {
+      bluetooth.enable = true;
+      # 32-bit graphics drivers
+      graphics.enable32Bit = true;
+    };
   };
 
 }

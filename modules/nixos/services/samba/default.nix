@@ -11,44 +11,54 @@ let
 in
 {
   options.${namespace}.services.samba = with types; {
-    enable = lib.mkEnableOption "samba server";
+    enable = lib.mkEnableOption "the Samba server";
     openFirewall = mkOption {
       type = bool;
       default = false;
-      description = "Open Samba ports (TCP 139, 445) in the firewall.";
+      description = "Whether to open the Samba ports (TCP 139 and 445) in the firewall.";
     };
-    useWizard = lib.mkEnableOption "samba use host config";
+    useWizard = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to install {option}`configFile.settingsPath` from the secrets instead of using {option}`settings`.";
+    };
     configFile = {
       settingsPath = mkOption {
         type = path;
         default = "/etc/samba/smb.conf";
-        description = "Path to the Samba smb.conf configuration file.";
+        description = "Path to the Samba configuration file.";
       };
     };
     settings = mkOption {
       type = attrs;
       default = { };
-      description = "Samba smb.conf settings merged at services.samba.settings.";
+      description = "Samba settings assigned to {option}`services.samba.settings`.";
     };
-    persistence = lib.mkEnableOption "add files and directories to impermanence" // {
+    persistence = lib.mkOption {
+      type = lib.types.bool;
       default = true;
+      description = "Whether to persist the state of this module with impermanence.";
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.samba NixOS options merged at top level.";
+      description = "Additional options merged into `services.samba`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.samba = {
-      enable = true;
-      inherit (cfg) openFirewall;
-    }
-    // optionalAttrs (!cfg.useWizard) {
-      inherit (cfg) settings;
-    }
-    // cfg.extraOptions;
+    services.samba = lib.mkMerge [
+      (
+        {
+          enable = true;
+          inherit (cfg) openFirewall;
+        }
+        // optionalAttrs (!cfg.useWizard) {
+          inherit (cfg) settings;
+        }
+      )
+      cfg.extraOptions
+    ];
 
     ${namespace}.system.impermanence = lib.mkIf (!cfg.useWizard && cfg.persistence) {
       directories = [

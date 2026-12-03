@@ -12,7 +12,7 @@ let
 in
 {
   options.${namespace}.room.basis = {
-    enable = lib.mkEnableOption "room basis";
+    enable = lib.mkEnableOption "the basis room";
   };
 
   config = lib.mkIf cfg.enable {
@@ -22,6 +22,9 @@ in
         nix = {
           nix-ld = mkDefaultEnabled;
         };
+
+        # Shared modules
+        openssh = mkDefaultEnabled;
       };
 
       services = {
@@ -34,16 +37,13 @@ in
         network = mkDefaultEnabled;
         time = mkDefaultEnabled;
         boot.kernel.useLatest = mkDefault true;
-      };
 
-      # shared
-      nix = mkDefaultEnabled;
-      cli-apps = {
-        openssh = mkDefaultEnabled;
-      };
-      system = {
+        # Shared modules
         ulimit = mkDefaultEnabled;
       };
+
+      # Shared modules
+      nix = mkDefaultEnabled;
     };
 
   };

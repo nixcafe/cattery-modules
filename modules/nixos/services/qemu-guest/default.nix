@@ -9,7 +9,7 @@ let
 in
 {
   options.${namespace}.services.qemu-guest = {
-    enable = lib.mkEnableOption "qemu guest";
+    enable = lib.mkEnableOption "the QEMU guest agent";
   };
 
   config = lib.mkIf cfg.enable {

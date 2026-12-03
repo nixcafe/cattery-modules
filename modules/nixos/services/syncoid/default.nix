@@ -11,16 +11,15 @@ let
 in
 {
   options.${namespace}.services.syncoid = with types; {
-    enable = lib.mkEnableOption "syncoid zfs replication";
+    enable = lib.mkEnableOption "ZFS replication with syncoid";
 
     interval = mkOption {
       type = either str (listOf str);
       default = "hourly";
       example = "*-*-* *:15:00";
       description = ''
-        Run syncoid at this interval (systemd.time format).
-        The default is to run hourly.
-        Set to an empty list to avoid starting syncoid automatically.
+        Interval at which syncoid runs, in {manpage}`systemd.time(7)` format.
+        An empty list disables automatic runs.
       '';
     };
 
@@ -33,8 +32,8 @@ in
         }
       '';
       description = ''
-        Syncoid replication commands (source to target dataset).
-        See <option>services.syncoid.commands</option> for the full schema.
+        Replication commands assigned to {option}`services.syncoid.commands`,
+        keyed by source dataset.
       '';
     };
 
@@ -54,20 +53,22 @@ in
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.syncoid NixOS options merged at top level.";
+      description = "Additional options merged into `services.syncoid`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.syncoid = {
-      enable = true;
-      inherit (cfg)
-        interval
-        commands
-        commonArgs
-        sshKey
-        ;
-    }
-    // cfg.extraOptions;
+    services.syncoid = lib.mkMerge [
+      {
+        enable = true;
+        inherit (cfg)
+          interval
+          commands
+          commonArgs
+          sshKey
+          ;
+      }
+      cfg.extraOptions
+    ];
   };
 }

@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.room.game = {
-    enable = lib.mkEnableOption "room game";
+    enable = lib.mkEnableOption "the game room";
   };
 
   config = lib.mkIf cfg.enable {
@@ -22,6 +22,8 @@ in
         vscode = mkDefaultEnabled;
         zed-editor = mkDefaultEnabled;
         instant-messengers = mkDefaultEnabled;
+        game = mkDefaultEnabled; # Linux only
+        iina = mkDefaultEnabled; # Darwin only
       };
       cli-apps = {
         video = {
@@ -29,17 +31,6 @@ in
           youtube = mkDefaultEnabled;
         };
       };
-
-      # linux config
-      apps = {
-        game = mkDefaultEnabled;
-      };
-
-      # darwin config
-      apps = {
-        iina = mkDefaultEnabled;
-      };
-
     };
   };
 }

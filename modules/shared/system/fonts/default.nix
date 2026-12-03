@@ -14,7 +14,7 @@ let
 in
 {
   options.${namespace}.system.fonts = {
-    enable = lib.mkEnableOption "fonts";
+    enable = lib.mkEnableOption "the default font set";
 
     packages = mkOption {
       type = types.listOf types.package;
@@ -31,7 +31,7 @@ in
         source-han-sans
         source-han-serif
 
-        # DejaVu contains a lot of mathematical and other symbols, arrows, braille patterns
+        # DejaVu covers mathematical symbols, arrows and braille patterns
         dejavu_fonts
         # TODO port ttf-ms-win11-auto
 
@@ -60,9 +60,11 @@ in
       fonts.packages = cfg.packages ++ cfg.extraPackages;
     })
 
-    (lib.optionalAttrs isLinux {
-      fonts.fontDir.enable = true;
-    })
+    (lib.mkIf cfg.enable (
+      lib.optionalAttrs isLinux {
+        fonts.fontDir.enable = true;
+      }
+    ))
   ];
 
 }

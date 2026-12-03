@@ -9,11 +9,11 @@ let
 in
 {
   options.${namespace}.cli-apps.nix.nix-ld = {
-    enable = lib.mkEnableOption "nix ld";
+    enable = lib.mkEnableOption "nix-ld";
   };
 
   config = lib.mkIf cfg.enable {
-    # compatibility
+    # Run unpatched dynamically linked binaries
     programs.nix-ld = {
       enable = true;
     };

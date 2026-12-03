@@ -14,9 +14,9 @@ let
 in
 {
   options.${namespace}.apps.yubikey = {
-    enable = mkEnableOption "yubikey";
-    agent.enable = mkEnableOption "yubikey agent";
-    touch-detector.enable = mkEnableOption "yubikey touch detector";
+    enable = mkEnableOption "YubiKey support";
+    agent.enable = mkEnableOption "the YubiKey SSH agent";
+    touch-detector.enable = mkEnableOption "the YubiKey touch detector";
   };
 
   config = lib.mkIf cfg.enable {
@@ -32,11 +32,11 @@ in
       udev.packages = [ pkgs.yubikey-personalization ];
       yubikey-agent.enable = cfg.agent.enable;
     };
-    programs.yubikey-touch-detector.enable = cfg.agent.enable;
+    programs.yubikey-touch-detector.enable = cfg.touch-detector.enable;
 
     ${namespace}.home.extraOptions = {
       programs.gpg = {
-        # conflict prevention with pcscd
+        # Share the card with pcscd instead of claiming it
         scdaemonSettings = {
           disable-ccid = true;
           pcsc-shared = true;

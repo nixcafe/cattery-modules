@@ -9,9 +9,11 @@ let
 in
 {
   options.${namespace}.apps.vmware = {
-    enable = lib.mkEnableOption "vmware";
-    persistence = lib.mkEnableOption "add files and directories to impermanence" // {
+    enable = lib.mkEnableOption "VMware";
+    persistence = lib.mkOption {
+      type = lib.types.bool;
       default = true;
+      description = "Whether to persist the state of this module with impermanence.";
     };
   };
 

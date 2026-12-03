@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.room.desktop.basis = {
-    enable = lib.mkEnableOption "room desktop basis";
+    enable = lib.mkEnableOption "the desktop basis room";
   };
 
   config = lib.mkIf cfg.enable {
@@ -23,21 +23,20 @@ in
         fcitx5 = mkDefaultEnabled;
         network.wireless = mkDefaultEnabled;
         peripherals = mkDefaultEnabled;
+
+        # Shared modules
+        fonts = mkDefaultEnabled;
       };
 
       desktop = {
         addons = {
-          # wayland support
           chromium-support = mkDefaultEnabled;
         };
       };
 
-      # shared
+      # Shared modules
       cli-apps = {
         security.fido2 = mkDefaultEnabled;
-      };
-      system = {
-        fonts = mkDefaultEnabled;
       };
     };
   };

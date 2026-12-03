@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.room.server = {
-    enable = lib.mkEnableOption "room server";
+    enable = lib.mkEnableOption "the server room";
   };
 
   config = lib.mkIf cfg.enable {

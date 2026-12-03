@@ -12,8 +12,10 @@ let
 in
 {
   options.${namespace}.cli-apps.shell.fish = {
-    enable = lib.mkEnableOption "fish" // {
+    enable = lib.mkOption {
+      type = lib.types.bool;
       default = defaultUserShell == pkgs.fish;
+      description = "Whether to enable fish.";
     };
   };
 

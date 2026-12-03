@@ -16,30 +16,30 @@ in
       type = attrs;
       default = { };
       description = ''
-        Cloudflare tunnel configurations keyed by tunnel name.
-        Each tunnel is automatically assigned a credentials file at
-        /etc/cloudflared/credentials/<name>.json.
+        Cloudflare tunnels merged into {option}`services.cloudflared.tunnels`,
+        keyed by tunnel name. Each tunnel uses the credentials file
+        {file}`/etc/cloudflared/credentials/<name>.json` by default.
       '';
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = ''
-        Extra options merged into the cloudflared service configuration.
-      '';
+      description = "Additional options merged into `services.cloudflared`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.cloudflared = {
-      inherit (cfg) enable;
-      tunnels = concatMapAttrs (name: tunnel: {
-        ${name} = {
-          credentialsFile = "/etc/cloudflared/credentials/${name}.json";
-        }
-        // tunnel;
-      }) cfg.tunnels;
-    }
-    // cfg.extraOptions;
+    services.cloudflared = lib.mkMerge [
+      {
+        inherit (cfg) enable;
+        tunnels = concatMapAttrs (name: tunnel: {
+          ${name} = {
+            credentialsFile = "/etc/cloudflared/credentials/${name}.json";
+          }
+          // tunnel;
+        }) cfg.tunnels;
+      }
+      cfg.extraOptions
+    ];
   };
 }

@@ -11,14 +11,12 @@ let
 in
 {
   options.${namespace}.system.network.nat = with types; {
-    enable = lib.mkEnableOption "network nat";
+    enable = lib.mkEnableOption "NAT";
     enableIPv6 = mkOption {
       type = bool;
-      # Lazy IPv6 connectivity for the container
+      # IPv6 connectivity for containers
       default = true;
-      description = ''
-        Whether to enable IPv6 NAT.
-      '';
+      description = "Whether to enable IPv6 NAT.";
     };
     internalInterfaces = mkOption {
       type = listOf str;
@@ -28,18 +26,14 @@ in
         "ve-+"
       ];
       description = ''
-        The interfaces for which to perform NAT. Packets coming from
-        these interface and destined for the external interface will
-        be rewritten.
+        Interfaces whose packets to the external interface are rewritten.
       '';
     };
     externalInterface = mkOption {
       type = nullOr str;
       default = null;
       example = "eth1";
-      description = ''
-        The name of the external network interface.
-      '';
+      description = "Name of the external network interface.";
     };
   };
 

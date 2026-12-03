@@ -1,139 +1,119 @@
 # AGENTS.md
 
-## Project overview
-
-cattery-modules is a Nix flake maintained by the [nixcafe](https://github.com/nixcafe) organization. It provides the `cattery` module namespace for NixOS, home-manager, and nix-darwin, including platform modules for NixOS-WSL and Proxmox LXC.
+Engineering notes for cattery-modules, the nixcafe flake that provides the `cattery` module namespace for NixOS, Home Manager and nix-darwin.
 
 - Repository: https://github.com/nixcafe/cattery-modules
 - FlakeHub: https://flakehub.com/flake/nixcafe/cattery-modules
-- Language: Nix, using `purr.lib.mkFlake`
-- Module namespace: `cattery`
-- Module outputs: `nixosModules`, `homeModules`, `darwinModules`
-
-The `modules/` tree contains 262 `.nix` files, including room definitions and secret helpers. The module-eval check imports and calls every one of them.
+- Built with `purr.lib.mkFlake` (`namespace = "cattery"`, `bundleModules = true`)
 
 ## Repository layout
 
 ```
-cattery-modules/
-├── flake.nix              # Flake entrypoint, uses purr.lib.mkFlake
-├── modules/
-│   ├── darwin/            # nix-darwin modules
-│   ├── home/              # home-manager modules
-│   ├── nixos/             # NixOS modules
-│   └── shared/            # Modules loaded by both NixOS and nix-darwin
-├── lib/
-│   ├── module/            # Module helpers such as mkDefaultEnabled
-│   ├── secrets/           # agenix secret helpers
-│   └── utils/             # General utilities
-├── checks/
-│   ├── git-hooks/         # Pre-commit hook definitions
-│   └── module-eval/       # Imports and calls every module file
-├── shells/                # Development shell
-└── .github/
-    ├── workflows/
-    │   ├── ci.yml                          # CI: nix flake check
-    │   └── flakehub-publish-rolling.yml    # Publish main to FlakeHub
-    └── PULL_REQUEST_TEMPLATE.md
+flake.nix            # Inputs and the purr.lib.mkFlake call, extraModules and the nixfmt-tree formatter
+modules/
+  nixos/             # NixOS modules
+  darwin/            # nix-darwin modules
+  shared/            # Modules imported by both NixOS and nix-darwin
+  home/              # Home Manager modules
+lib/
+  module/            # mkDefaultEnabled
+  secrets/           # agenix option builders (mkAppSecretsOption, mkHomeAppSecretsOption, ...)
+  utils/             # getRootDomain, escapeSystemdPath
+checks/
+  git-hooks/         # Pre-commit hooks: nixfmt, deadnix, statix
+  unit-tests/        # Runs tests/unit
+  module-eval/       # Runs tests/integration
+shells/default/      # Dev shell with the linters, cattery-test and cattery-check-config
+tests/
+  runner.nix         # Assertion helpers
+  helpers.nix        # evalNixos, evalDarwin, evalHome
+  check.nix          # Builds a check derivation from a set of suite directories
+  run-tests.sh       # Per-test runner with a grep -E filter
+  unit/              # Suites for lib.cattery
+  integration/       # Suites that evaluate real configurations
 ```
-
-`modules/home/shared` groups home-manager modules used on both Linux and macOS. Platform-specific home modules live under `modules/home/nixos` and `modules/home/darwin`. This is separate from `modules/shared`, which is loaded by both the NixOS and nix-darwin module sets.
 
 ## Flake outputs
 
-- `nixosModules.default` imports every module under `modules/nixos` and `modules/shared`, plus the third-party modules listed in `extraModules.nixos`.
-- `homeModules.default` imports every module under `modules/home`, plus the third-party modules listed in `extraModules.home`.
-- `darwinModules.default` imports every module under `modules/darwin` and `modules/shared`, plus the third-party modules listed in `extraModules.darwin`.
-- Each output also exposes modules by category, for example `nixosModules.services`, `homeModules.cli-apps`, and `darwinModules.system`.
-- `lib.cattery.module`, `lib.cattery.secrets`, and `lib.cattery.utils` contain the helper functions.
+- `nixosModules` comes from `modules/nixos` and `modules/shared`. `darwinModules` comes from `modules/darwin` and `modules/shared`. `homeModules` comes from `modules/home`.
+- purr exports one attribute per top-level directory of a module tree, so the outputs are flat: `homeModules.apps`, `homeModules.cli-apps`, `nixosModules.services` and so on. There is no deeper nesting.
+- `homeModules` uses the categories `apps`, `cli-apps`, `desktop`, `room`, `secrets`, `services`, `system` and `user`, the same names as the system outputs. A home module for one platform guards its `config` with `pkgs.stdenv.hostPlatform.isLinux` or `isDarwin` instead of living in a separate tree.
+- `default` bundles every category plus the third-party modules listed in `extraModules` in `flake.nix`.
+- `lib.cattery` exposes `module`, `secrets` and `utils`. Inside modules the same helpers are available as `lib.${namespace}`.
+- `formatter` is `pkgs.nixfmt-tree`, set inline through `outputsBuilder`.
+
+## Module style
+
+Modules follow the nixpkgs style. Every module declares `options.${namespace}.<path>` and a `config` guarded by `lib.mkIf cfg.enable`. There are no module generators or wrapper builders. Write the `options` and `config` blocks out in full.
+
+- Enable options use `lib.mkEnableOption "<noun phrase>"`. `mkEnableOption` adds "Whether to enable" and the final period itself, so the argument is a bare noun phrase such as `"the GnuPG agent"` or `"Zoom"`.
+- Every other boolean, including enable options with a non-false default, uses `lib.mkOption { type = lib.types.bool; default = ...; description = "Whether to ... ."; }`. Never extend `mkEnableOption` with `// { ... }`.
+- `persistence` options default to `true` and read "Whether to persist the state of this module with impermanence.". They add paths to `cattery.system.impermanence`.
+- `extraOptions` is merged into the wrapped upstream option with `lib.mkMerge [ { ... } cfg.extraOptions ]`, never with `//`. Its description reads ``"Additional options merged into `<upstream option>`."``. Use `lib.recursiveUpdate` only for plain attrsets that are not module definitions, such as data passed to `pkgs.formats`.
+- Other descriptions are short factual phrases that end with a period. Reference options with `{option}`, files with `{file}`, commands with `{command}` and man pages with `{manpage}`.
+- Keep descriptions and comments in plain ASCII prose. No semicolons in prose, no em or en dashes, no curly quotes, and no counts of files or tests that go stale.
+- Rooms enable their members with `lib.${namespace}.module.mkDefaultEnabled` or `lib.mkDefault`, so user definitions always win. Home Manager rooms mark platform-specific members with a `# Linux only` or `# Darwin only` comment.
+- Use `pkgs.stdenv.hostPlatform.isLinux` and `pkgs.stdenv.hostPlatform.system`. The short `pkgs.stdenv.isLinux` form emits deprecation warnings during `nix flake check`.
+
+### The `system` argument
+
+- `checks/` and `shells/` receive `system` from purr as a function argument and use it directly, for example `inputs.git-hooks.lib.${system}`.
+- `modules/` never take `system` as an argument. They read `pkgs.stdenv.hostPlatform.system`, for example `inputs.agenix.packages.${pkgs.stdenv.hostPlatform.system}.default`.
+
+## Secrets
+
+`lib.cattery.secrets` builds agenix options. A service declares its secrets in a `secrets/default.nix` next to the service module:
+
+- `mkAppSecretsOption` for NixOS and nix-darwin services. It defaults to the `hosts-global` scope and `root` ownership.
+- `mkHomeAppSecretsOption` for Home Manager programs. It defaults to the `hosts-user` scope.
+
+Both return an option whose `secretMappingFiles` is assigned to `cattery.secrets`, which turns it into `age.secrets`. `cattery.secrets.hosts` holds the secrets of the current host and `cattery.secrets.shared` the secrets shared by all hosts.
+
+## Shared, NixOS-only and nix-darwin modules
+
+- `modules/shared/home` declares `cattery.home.extraOptions`. On a host that imports the Home Manager module it becomes `home-manager.users.<cattery.user.name>` through `mkAliasDefinitions`. Hosts without Home Manager still evaluate.
+- `modules/shared/nix` sets up flakes, garbage collection, store optimisation and the `beans` registry entry with `nix.registry.beans.to`, which points at `github:nixcafe/develop-templates`. The template repository is not a flake input.
+- `modules/nixos/containers` declares `cattery.containers.<name>`. By default a container imports `hostModules.modules` (`inputs.self.nixosModules.default`) and lists `inputs.self.nixosModules.containers` in `disabledModules`, so containers cannot nest.
+- `modules/darwin/system/power` wraps the nix-darwin `power` options. Unset (`null`) values are not passed on, so `extraOptions` can define them.
+- nix-darwin cannot be run on Linux, so check every nix-darwin option name and type against the locked `darwin` input in the Nix store and assert the evaluated values in `tests/integration/test-darwin.nix`.
+- Shared services that run as launchd daemons on Darwin (`wg-quick`, `sing-box`) set `command`, which waits for the Nix store volume, put store paths on `PATH` through `path` and log to `/var/log/<name>.log`.
 
 ## Rooms
 
-Rooms live in `modules/nixos/room`, `modules/home/room`, and `modules/darwin/room`.
+Rooms live in `modules/{nixos,darwin,home}/room`. NixOS and Home Manager share the names `basis`, `general`, `container`, `server-mini`, `server`, `server.nas`, `desktop.basis`, `desktop.general`, `desktop.dev`, `desktop.game` and `desktop.wsl`. Home Manager also has `room.game`. nix-darwin has `basis`, `desktop.dev` and `server`. The nix-darwin `server` room is for a headless Mac. It enables Nix, OpenSSH and `system.power`, and leaves out Homebrew, Touch ID for sudo, the macOS defaults and the fonts.
 
-- NixOS defines 11 rooms: `room.basis`, `room.general`, `room.container`, `room.server-mini`, `room.server`, `room.server.nas`, `room.desktop.basis`, `room.desktop.general`, `room.desktop.dev`, `room.desktop.game`, and `room.desktop.wsl`.
-- home-manager defines the same 11 rooms plus `room.game`.
-- nix-darwin defines `room.basis` and `room.desktop.dev`.
+The Home Manager `room.desktop.dev` does not enable JetBrains IDEs or the `cli-apps.dev-kit` toolchains. Users opt in with `cattery.apps.jetbrains.enable` and `cattery.room.desktop.dev.allDevKit`.
 
-Room modules enable their submodules with `lib.mkDefault` (usually through `lib.cattery.module.mkDefaultEnabled`), so a user setting takes precedence over a room default.
+## Tests and checks
 
-## GitHub flow
-
-This project uses `main` as the trunk branch. Changes go through a branch and a pull request.
-
-### Branch naming
-
-| Prefix   | Purpose       |
-| -------- | ------------- |
-| `feat/`  | New features  |
-| `fix/`   | Bug fixes     |
-| `chore/` | Maintenance   |
-| `docs/`  | Documentation |
-
-### Workflow
-
-1. Create a branch from `main`.
-2. Make the change.
-3. Run `nix fmt` and `nix flake check`.
-4. Test the change on a machine when it affects a configuration: `nixos-rebuild test`, `home-manager switch`, or `darwin-rebuild switch`.
-5. Push the branch and open a pull request against `main`.
-6. Fill in the PR template.
-7. CI runs `nix flake check` on every pull request and every push to `main`.
-8. Wait for review before merging.
-9. A push to `main` publishes a new rolling release to FlakeHub.
-
-## Checks and pre-commit hooks
-
-`checks/git-hooks/default.nix` configures the hooks through `git-hooks.nix`. The `.pre-commit-config.yaml` file is generated from that configuration.
-
-| Hook     | Purpose                                    |
-| -------- | ------------------------------------------ |
-| `deadnix` | Remove dead or unused Nix code            |
-| `nixfmt`  | Format `.nix` files                       |
-| `statix`  | Lint `.nix` files (repeated keys disabled) |
-
-`nix develop` installs the hooks through the shell hook. The `.envrc` file loads the same shell through direnv.
-
-`checks/module-eval/default.nix` imports and calls every `.nix` file under `modules/nixos`, `modules/shared`, `modules/home`, and `modules/darwin`. It fails if a file cannot be imported or called, and reports the total number of files it checked.
-
-## Key flake inputs
-
-| Input                | Purpose                                      |
-| -------------------- | -------------------------------------------- |
-| `nixpkgs`            | nixpkgs (nixos-unstable)                     |
-| `purr`               | Flake framework and module bundling          |
-| `home-manager`       | home-manager modules                         |
-| `darwin`             | nix-darwin modules                           |
-| `nixos-wsl`          | WSL integration                              |
-| `impermanence`       | Ephemeral root support                       |
-| `agenix`             | Secret management                            |
-| `lanzaboote`         | Secure Boot                                  |
-| `catppuccin`         | Catppuccin theming                           |
-| `caelestia-shell`    | Caelestia Hyprland shell                     |
-| `plasma-manager`     | KDE Plasma configuration                     |
-| `nix-gaming`         | PipeWire low-latency and gaming packages     |
-| `rust-overlay`       | Rust toolchains                              |
-| `git-hooks`          | Pre-commit hooks                             |
-| `vscode-server`      | VS Code remote server                        |
-| `nix-index-database` | Command-not-found index                      |
-| `develop-templates`  | Development templates used by the Nix module |
-
-## Code conventions
-
-- Write code and comments in English.
-- Use the `cattery` namespace for options, for example `cattery.services.nginx` and `cattery.desktop.hyprland`.
-- Feature modules expose an `enable` option and guard their configuration with `lib.mkIf cfg.enable`.
-- Use `lib.mkEnableOption` and `lib.mkIf` from the module system.
-- Enable room submodules with `lib.mkDefault`, usually through `lib.cattery.module.mkDefaultEnabled`.
-- Put secret helper options in a `secrets/default.nix` file next to the service module.
-- Add `extraOptions` to modules that wrap another service or program when users need to pass through configuration.
-- Run `nix fmt` before committing.
-
-## Useful commands
+- `tests/unit/test-*.nix` cover `lib.cattery` and run as `checks.<system>.unit-tests`.
+- `tests/integration/test-*.nix` evaluate real NixOS (x86_64-linux), nix-darwin (aarch64-darwin, also from Linux) and Home Manager configurations built from the exported `default` bundles. They run as `checks.<system>.module-eval`.
+- New `test-*.nix` files are picked up automatically. Put fixtures under `tests/fixtures`.
+- When a test asserts an option description, update the expected string together with the description.
 
 ```bash
-nix develop              # Enter the dev shell (also loaded by direnv)
-nix flake check          # Run hooks and evaluate every module file
-nix fmt                  # Format all Nix files
-nix flake update         # Update flake inputs
+nix flake check                  # pre-commit hooks, unit-tests and module-eval
+./tests/run-tests.sh [pattern]   # live PASS or FAIL per test, pattern is grep -E over "file :: group :: test"
+cattery-test [pattern]           # the same runner from the dev shell, from any directory
 ```
+
+`cattery-check-config <flake-dir> [--diff <baseline.json>]` in the dev shell prints the `drvPath` of every `nixosConfigurations`, `darwinConfigurations`, `homeConfigurations` and `images` output of a consumer flake as sorted JSON. It overrides the `cattery-modules` input with the checkout and passes `--no-write-lock-file`. Compare a run before and after a change to find every affected host and home.
+
+## Linting and formatting
+
+The pre-commit hooks in `checks/git-hooks` run `nixfmt`, `deadnix` and `statix`. `statix.toml` enables every lint, including `repeated_keys`, so group sibling attributes (`xdg = { cache.directories = ...; data.directories = ...; };`) instead of repeating the prefix.
+
+```bash
+nix fmt
+deadnix --fail .
+statix check .
+```
+
+`deadnix -L` skips unused lambda arguments that the pre-commit hook still rejects, so run plain `deadnix --fail` as well.
+
+## Git workflow
+
+- Branch from `main` with a `feat/`, `fix/`, `chore/` or `docs/` prefix.
+- Write code, comments and commit messages in English.
+- Run `nix fmt` and `nix flake check` before pushing. Test configuration changes on a machine with `nixos-rebuild test`, `home-manager switch` or `darwin-rebuild switch`.
+- Open a pull request against `main` and fill in the template. CI runs `nix flake check` on every pull request and every push to `main`. A push to `main` publishes a rolling release to FlakeHub.

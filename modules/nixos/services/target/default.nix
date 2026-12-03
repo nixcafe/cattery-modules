@@ -11,36 +11,44 @@ let
 in
 {
   options.${namespace}.services.target = with types; {
-    enable = lib.mkEnableOption "target iscsi lio";
+    enable = lib.mkEnableOption "the LIO iSCSI target";
     openFirewall = mkOption {
       type = bool;
       default = false;
-      description = "Open iSCSI port (TCP 3260) in the firewall.";
+      description = "Whether to open the iSCSI port (TCP 3260) in the firewall.";
     };
-    useWizard = lib.mkEnableOption "target use host config";
+    useWizard = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to install {option}`configFile.settingsPath` from the secrets.";
+    };
     configFile = {
-      enable = lib.mkEnableOption "target config file";
+      enable = lib.mkEnableOption "the LIO configuration file";
       settingsPath = mkOption {
         type = path;
         default = "/etc/target/saveconfig.json";
         description = "Path to the LIO target configuration file.";
       };
     };
-    persistence = lib.mkEnableOption "add files and directories to impermanence" // {
+    persistence = lib.mkOption {
+      type = lib.types.bool;
       default = true;
+      description = "Whether to persist the state of this module with impermanence.";
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.target NixOS options merged at top level.";
+      description = "Additional options merged into `services.target`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.target = {
-      enable = true;
-    }
-    // cfg.extraOptions;
+    services.target = lib.mkMerge [
+      {
+        enable = true;
+      }
+      cfg.extraOptions
+    ];
 
     networking.firewall = lib.mkIf cfg.openFirewall {
       allowedTCPPorts = [ 3260 ];

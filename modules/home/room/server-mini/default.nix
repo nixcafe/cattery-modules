@@ -7,11 +7,11 @@
 let
   inherit (lib.${namespace}.module) mkDefaultEnabled;
 
-  cfg = config.${namespace}.room.server;
+  cfg = config.${namespace}.room.server-mini;
 in
 {
   options.${namespace}.room.server-mini = {
-    enable = lib.mkEnableOption "room server-mini";
+    enable = lib.mkEnableOption "the server-mini room";
   };
 
   config = lib.mkIf cfg.enable {

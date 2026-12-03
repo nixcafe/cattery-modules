@@ -9,11 +9,11 @@ let
 in
 {
   options.${namespace}.system.gpu.amd = {
-    enable = lib.mkEnableOption "amd gpu";
+    enable = lib.mkEnableOption "AMD GPU support";
   };
 
   config = lib.mkIf cfg.enable {
-    # use amd gpu driver
+    # Load the amdgpu driver in the initrd
     boot.initrd.kernelModules = [ "amdgpu" ];
   };
 

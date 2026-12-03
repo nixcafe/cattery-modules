@@ -27,14 +27,12 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "gitea-runner";
-    # Read-only
     mode = "0400";
   };
 
   config = lib.mkIf cfg.enable {
-    # secrets
     ${namespace}.secrets = cfg.secretMappingFiles;
-    # etc configuration default path: `/etc/gitea-runner/env`
+    # Installed below `/etc/gitea-runner/env` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
   };
 }

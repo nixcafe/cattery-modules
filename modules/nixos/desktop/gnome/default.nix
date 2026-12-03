@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.desktop.gnome = {
-    enable = lib.mkEnableOption "gnome";
+    enable = lib.mkEnableOption "the GNOME desktop";
   };
 
   config = lib.mkIf cfg.enable {

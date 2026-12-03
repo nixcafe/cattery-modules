@@ -15,72 +15,58 @@ in
     httpSubConfigPath = mkOption {
       type = types.str;
       default = "/etc/nginx/conf.d/*.conf";
-      description = ''
-        To make the configuration easier to maintain, we recommend that you split it into a set of 
-        feature‑specific files stored in the `/etc/nginx/conf.d` directory and use the include directive in the 
-        main `nginx.conf` file to reference the contents of the feature‑specific files.
-      '';
+      description = "Glob of configuration files included at the start of the http block.";
     };
     commonHttpConfig = mkOption {
       type = types.lines;
       default = "";
-      description = ''
-        Lines to prepend to the main nginx http block configuration.
-      '';
+      description = "Lines prepended to the http block.";
     };
     httpConfig = mkOption {
       type = types.lines;
       default = "";
-      description = ''
-        Lines appended to the main nginx http block configuration.
-      '';
+      description = "Configuration of the http block, assigned to {option}`services.nginx.httpConfig`.";
     };
     appendHttpConfig = mkOption {
       type = types.lines;
       default = "";
-      description = ''
-        Lines appended to the end of the main nginx http block configuration.
-      '';
+      description = "Lines appended to the end of the http block.";
     };
     virtualHosts = mkOption {
       type = types.attrs;
       default = { };
-      description = ''
-        Declarative specification of nginx virtual hosts.
-      '';
+      description = "Virtual hosts assigned to {option}`services.nginx.virtualHosts`.";
     };
     preStart = mkOption {
       type = types.lines;
       default = "";
-      description = ''
-        Shell commands executed before the service's nginx is started.
-      '';
+      description = "Shell commands run before nginx starts.";
     };
     extraOptions = mkOption {
       type = types.attrs;
       default = { };
-      description = ''
-        Extra options merged into the nginx service configuration.
-      '';
+      description = "Additional options merged into `services.nginx`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.nginx = {
-      inherit (cfg)
-        enable
-        preStart
-        httpConfig
-        appendHttpConfig
-        virtualHosts
-        ;
-      commonHttpConfig = lib.mkBefore (
-        ''
-          include ${cfg.httpSubConfigPath};
-        ''
-        + cfg.commonHttpConfig
-      );
-    }
-    // cfg.extraOptions;
+    services.nginx = lib.mkMerge [
+      {
+        inherit (cfg)
+          enable
+          preStart
+          httpConfig
+          appendHttpConfig
+          virtualHosts
+          ;
+        commonHttpConfig = lib.mkBefore (
+          ''
+            include ${cfg.httpSubConfigPath};
+          ''
+          + cfg.commonHttpConfig
+        );
+      }
+      cfg.extraOptions
+    ];
   };
 }

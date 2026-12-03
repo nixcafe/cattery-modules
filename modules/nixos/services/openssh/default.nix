@@ -11,27 +11,28 @@ let
 in
 {
   options.${namespace}.services.openssh = with types; {
-    enable = lib.mkEnableOption "openssh";
+    enable = lib.mkEnableOption "the OpenSSH server";
     settings = mkOption {
       type = attrs;
       default = { };
-      description = "OpenSSH service configuration settings.";
+      description = "Settings assigned to {option}`services.openssh.settings`.";
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.openssh NixOS options merged at top level.";
+      description = "Additional options merged into `services.openssh`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.openssh = {
-      inherit (cfg) settings;
+    services.openssh = lib.mkMerge [
+      {
+        inherit (cfg) settings;
 
-      # enable openssh
-      enable = true;
-    }
-    // cfg.extraOptions;
+        enable = true;
+      }
+      cfg.extraOptions
+    ];
   };
 
 }

@@ -15,13 +15,13 @@ let
 in
 {
   options.${namespace}.services.postgresql = with types; {
-    enable = lib.mkEnableOption "postgresql";
+    enable = lib.mkEnableOption "PostgreSQL";
     package = mkOption {
       type = nullOr package;
       default = null;
       description = ''
-        The PostgreSQL package to use. Defaults to the system-wide PostgreSQL package
-        when set to null.
+        PostgreSQL package to use, or `null` to keep the default of
+        {option}`services.postgresql.package`.
       '';
     };
     dataDir = mkOption {
@@ -29,34 +29,33 @@ in
       default = null;
       example = "/data/postgresql";
       description = ''
-        The data directory for PostgreSQL.  When left as `null`, uses the
-        nixpkgs default (`/var/lib/postgresql/<version>`).  When set, the
-        sysadmin is responsible for ensuring the directory exists with
-        appropriate ownership (`postgres:postgres`); `initdb` will set
-        the correct permissions (0700) automatically.
+        Data directory of PostgreSQL, or `null` to use the nixpkgs default
+        {file}`/var/lib/postgresql/<version>`. A custom directory must exist
+        and be owned by `postgres:postgres`.
 
-        When `useWizard` is enabled, make sure your agenix `postgresql.conf`
-        does **not** set `data_directory`; let PGDATA handle it.
+        With {option}`useWizard` enabled, the included configuration file must
+        not set `data_directory`.
       '';
     };
-    openFirewall = lib.mkEnableOption "postgresql open firewall";
-    enableTCPIP = lib.mkEnableOption "postgresql listen on all interfaces";
-    useWizard = lib.mkEnableOption "postgresql use host config via agenix";
+    openFirewall = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to open the PostgreSQL port in the firewall.";
+    };
+    enableTCPIP = lib.mkEnableOption "TCP/IP connections on all network interfaces";
+    useWizard = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to include {option}`configFile.settingsPath` at the end of {file}`postgresql.conf`.";
+    };
     configFile = {
       settingsPath = mkOption {
         type = path;
         default = "/etc/postgresql/postgresql.conf";
         description = ''
-          When `useWizard` is enabled, this file (decrypted by agenix)
-          is appended as an `include` at the end of `postgresql.conf`,
-          giving it the final word on all settings; nixpkgs handles
-          infrastructure (`hba_file`, `ident_file`, etc.) and the
-          agenix file overrides runtime tuning.
-
-          When `useWizard` is disabled, PostgreSQL uses the nixpkgs
-          native configuration and this option has no effect.
-
-          <https://www.postgresql.org/docs/current/runtime-config.html>
+          Configuration file included at the end of {file}`postgresql.conf`
+          when {option}`useWizard` is enabled, so its settings take precedence.
+          See <https://www.postgresql.org/docs/current/runtime-config.html>.
         '';
       };
     };
@@ -72,24 +71,18 @@ in
           port = mkOption {
             type = port;
             default = 5432;
-            description = ''
-              Port on which PostgreSQL listens for connections.
-            '';
+            description = "Port PostgreSQL listens on.";
           };
         };
       };
       default = { };
-      description = ''
-        PostgreSQL configuration.
-      '';
+      description = "PostgreSQL configuration. Ignored when {option}`useWizard` is enabled.";
     };
     enableJIT = lib.mkEnableOption "JIT support";
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = ''
-        Extra options merged into the PostgreSQL service configuration.
-      '';
+      description = "Additional options merged into `services.postgresql`.";
     };
     ensureDatabases = mkOption {
       type = listOf str;
@@ -98,10 +91,7 @@ in
         "hydra"
         "nextcloud"
       ];
-      description = ''
-        Ensures that the specified databases exist.
-        This option will never delete existing databases.
-      '';
+      description = "Databases to create if missing. Existing databases are never deleted.";
     };
     ensureUsers = mkOption {
       type = listOf attrs;
@@ -114,10 +104,7 @@ in
           }
         ]
       '';
-      description = ''
-        Ensures that the specified users exist.
-        Passed directly to {option}`services.postgresql.ensureUsers`.
-      '';
+      description = "Users assigned to {option}`services.postgresql.ensureUsers`.";
     };
   };
 
@@ -125,25 +112,29 @@ in
     networking.firewall = lib.mkIf cfg.openFirewall {
       allowedTCPPorts = [ cfg.settings.port ];
     };
-    services.postgresql = {
-      enable = true;
-      inherit (cfg)
-        enableJIT
-        ensureDatabases
-        ensureUsers
-        enableTCPIP
-        ;
-    }
-    // optionalAttrs (cfg.dataDir != null) {
-      inherit (cfg) dataDir;
-    }
-    // optionalAttrs (!cfg.useWizard) {
-      inherit (cfg) settings;
-    }
-    // (optionalAttrs (cfg.package != null) {
-      inherit (cfg) package;
-    })
-    // cfg.extraOptions;
+    services.postgresql = lib.mkMerge [
+      (
+        {
+          enable = true;
+          inherit (cfg)
+            enableJIT
+            ensureDatabases
+            ensureUsers
+            enableTCPIP
+            ;
+        }
+        // optionalAttrs (cfg.dataDir != null) {
+          inherit (cfg) dataDir;
+        }
+        // optionalAttrs (!cfg.useWizard) {
+          inherit (cfg) settings;
+        }
+        // (optionalAttrs (cfg.package != null) {
+          inherit (cfg) package;
+        })
+      )
+      cfg.extraOptions
+    ];
 
     systemd.services.postgresql.preStart = lib.mkIf cfg.useWizard (
       lib.mkAfter ''

@@ -26,14 +26,12 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "root";
-    # Read-only
     mode = "0400";
   };
 
   config = lib.mkIf cfg.enable {
-    # secrets
     ${namespace}.secrets = cfg.secretMappingFiles;
-    # etc configuration default path: `/etc/wireguard`
+    # Installed below `/etc/wireguard` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
   };
 }
