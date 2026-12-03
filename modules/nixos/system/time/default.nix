@@ -12,11 +12,11 @@ let
 in
 {
   options.${namespace}.system.time = with types; {
-    enable = lib.mkEnableOption "time";
+    enable = lib.mkEnableOption "time zone settings";
     timeZone = mkOption {
       type = str;
       default = user.settings.timeZone or "America/New_York";
-      description = "The time zone to use for the system.";
+      description = "Time zone of the system.";
     };
   };
 

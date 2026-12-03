@@ -16,27 +16,26 @@ let
 
   cfg = config.${namespace}.services.wg-quick;
 
-  homeDir = config.${namespace}.user.home;
   wg-pkgs = pkgs.wireguard-tools;
   prefix = "/etc/wireguard";
 in
 {
   options.${namespace}.services.wg-quick = with types; {
-    enable = lib.mkEnableOption "wireguard wg-quick" // {
+    enable = lib.mkOption {
+      type = lib.types.bool;
       default = (builtins.length cfg.configNames) > 0;
+      description = "Whether to enable WireGuard interfaces managed by wg-quick.";
     };
     configPrefix = mkOption {
       type = str;
       default = prefix;
       readOnly = true;
-      description = ''
-        The directory prefix where WireGuard configuration files are stored.
-      '';
+      description = "Directory containing the WireGuard configuration files.";
     };
     configNames = mkOption {
       type = listOf str;
       default = [ ];
-      description = "List of configuration names in the `${prefix}` path, no suffix";
+      description = "Names of the configuration files in {file}`${prefix}`, without the `.conf` suffix.";
     };
   };
 
@@ -47,27 +46,31 @@ in
       }
 
       (lib.optionalAttrs isDarwin {
-        # mac launchd
+        # macOS has no kernel WireGuard, wg-quick runs the userspace wireguard-go.
+        environment.systemPackages = [ pkgs.wireguard-go ];
+
         launchd.daemons = builtins.listToAttrs (
           map (
             name:
             nameValuePair "wg-quick-${name}" {
+              # Waits for the Nix store volume before running wg-quick.
+              command = "${wg-pkgs}/bin/wg-quick up ${cfg.configPrefix}/${name}.conf";
+              # wg-quick on macOS calls route, ifconfig, networksetup and the
+              # BSD userland, so the system directories follow the Nix packages.
+              path = [
+                wg-pkgs
+                pkgs.wireguard-go
+                "/usr/bin"
+                "/bin"
+                "/usr/sbin"
+                "/sbin"
+              ];
               serviceConfig = {
-                EnvironmentVariables = {
-                  PATH = "${wg-pkgs}/bin:${config.environment.systemPath}";
-                };
-                ProgramArguments = [
-                  "${wg-pkgs}/bin/wg-quick"
-                  "up"
-                  "${name}"
-                ];
-                KeepAlive = {
-                  NetworkState = true;
-                  SuccessfulExit = true;
-                };
+                # Retry until the interface is up, then stay down.
+                KeepAlive.SuccessfulExit = false;
                 RunAtLoad = true;
-                StandardOutPath = "${homeDir}/Library/Logs/wg-quick-${name}.stdout.log";
-                StandardErrorPath = "${homeDir}/Library/Logs/wg-quick-${name}.stderr.log";
+                StandardOutPath = "/var/log/wg-quick-${name}.log";
+                StandardErrorPath = "/var/log/wg-quick-${name}.log";
               };
             }
           ) cfg.configNames
@@ -75,7 +78,6 @@ in
       })
 
       (lib.optionalAttrs isLinux {
-        # wg-quick configuration
         networking.wg-quick.interfaces = builtins.listToAttrs (
           map (
             name:

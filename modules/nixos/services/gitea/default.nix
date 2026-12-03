@@ -12,7 +12,7 @@ let
 in
 {
   options.${namespace}.services.gitea = with types; {
-    enable = lib.mkEnableOption "gitea";
+    enable = lib.mkEnableOption "Gitea";
     dbBackend = mkOption {
       type = enum [
         "sqlite"
@@ -20,17 +20,21 @@ in
         "postgresql"
       ];
       default = "sqlite";
-      description = "To run gitea after database service.";
+      description = "Database backend of Gitea.";
     };
-    useWizard = lib.mkEnableOption "gitea use host config";
+    useWizard = mkOption {
+      type = types.bool;
+      default = false;
+      description = "Whether to use {option}`configFile.settingsPath` instead of a generated configuration.";
+    };
     configFile = {
       settingsPath = mkOption {
         type = path;
         default = "/etc/gitea/conf/app.ini";
         description = ''
-          If useWizard is enabled, the config files 
-          will be copied to ${config.services.gitea.customDir}.
-          config manual ref: <https://docs.gitea.com/administration/config-cheat-sheet>
+          Path to the app.ini file copied into {option}`services.gitea.customDir`
+          when {option}`useWizard` is enabled. See
+          <https://docs.gitea.com/administration/config-cheat-sheet>.
         '';
       };
     };
@@ -38,29 +42,29 @@ in
       type = attrs;
       default = { };
       description = ''
-        Gitea settings passed directly to the service configuration.
+        Gitea settings assigned to {option}`services.gitea.settings`.
         See <https://docs.gitea.com/administration/config-cheat-sheet>.
       '';
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = ''
-        Extra options merged into the Gitea service configuration.
-      '';
+      description = "Additional options merged into `services.gitea`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.gitea = {
-      inherit (cfg) enable settings;
-      database.type =
-        if cfg.dbBackend == "sqlite" then
-          "sqlite3"
-        else
-          (if cfg.dbBackend == "postgresql" then "postgres" else cfg.dbBackend);
-    }
-    // cfg.extraOptions;
+    services.gitea = lib.mkMerge [
+      {
+        inherit (cfg) enable settings;
+        database.type =
+          if cfg.dbBackend == "sqlite" then
+            "sqlite3"
+          else
+            (if cfg.dbBackend == "postgresql" then "postgres" else cfg.dbBackend);
+      }
+      cfg.extraOptions
+    ];
 
     systemd.services.gitea = lib.mkIf cfg.useWizard (
       let

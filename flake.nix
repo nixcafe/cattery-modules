@@ -74,12 +74,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    develop-templates = {
-      url = "github:nixcafe/develop-templates";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.purr.follows = "purr";
-    };
-
     kimi-code = {
       url = "github:MoonshotAI/kimi-code";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -117,7 +111,7 @@
         ];
       };
       outputsBuilder = { pkgs, ... }: {
-        formatter = pkgs.nixfmt;
+        formatter = pkgs.nixfmt-tree;
       };
     };
 }

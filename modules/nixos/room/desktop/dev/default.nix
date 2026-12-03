@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.room.desktop.dev = {
-    enable = lib.mkEnableOption "room desktop dev";
+    enable = lib.mkEnableOption "the desktop dev room";
   };
 
   config = lib.mkIf cfg.enable {
@@ -30,7 +30,7 @@ in
       system.boot.binfmt = mkDefaultEnabled;
     };
 
-    # disable sudo password
+    # Passwordless sudo for wheel users
     security.sudo.wheelNeedsPassword = false;
   };
 }

@@ -9,7 +9,7 @@ let
 in
 {
   options.${namespace}.services.openssh = {
-    enable = lib.mkEnableOption "openssh";
+    enable = lib.mkEnableOption "the OpenSSH server";
     extraConfig = lib.mkOption {
       type = lib.types.lines;
       default = "";
@@ -21,17 +21,18 @@ in
     extraOptions = lib.mkOption {
       type = lib.types.attrs;
       default = { };
-      description = "Extra services.openssh nix-darwin options merged at top level.";
+      description = "Additional options merged into `services.openssh`.";
     };
   };
 
-  config = {
-    services.openssh = {
-      inherit (cfg) extraConfig;
+  config = lib.mkIf cfg.enable {
+    services.openssh = lib.mkMerge [
+      {
+        inherit (cfg) extraConfig;
 
-      # enable openssh
-      enable = lib.mkDefault cfg.enable;
-    }
-    // cfg.extraOptions;
+        enable = lib.mkDefault true;
+      }
+      cfg.extraOptions
+    ];
   };
 }

@@ -12,7 +12,7 @@ let
 in
 {
   options.${namespace}.room.desktop.general = {
-    enable = lib.mkEnableOption "room desktop general";
+    enable = lib.mkEnableOption "the desktop general room";
   };
 
   config = lib.mkIf cfg.enable {
@@ -26,11 +26,7 @@ in
           enable = mkDefault true;
           defaultEditor = mkDefault true;
         };
-      };
-
-      # linux config
-      apps = {
-        browser = mkDefaultEnabled;
+        browser = mkDefaultEnabled; # Linux only
       };
     };
   };

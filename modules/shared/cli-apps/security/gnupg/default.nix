@@ -15,26 +15,26 @@ in
 {
   options.${namespace}.cli-apps.security.gnupg = {
     agent = {
-      enable = lib.mkEnableOption "gnupg agent";
-      enableSSHSupport = lib.mkEnableOption "gnupg agent ssh support";
+      enable = lib.mkEnableOption "the GnuPG agent";
+      enableSSHSupport = lib.mkEnableOption "SSH support in the GnuPG agent";
       extraOptions = mkOption {
         type = types.attrs;
         default = { };
-        description = ''
-          Extra options to pass to the GnuPG agent configuration.
-        '';
+        description = "Additional options merged into `programs.gnupg.agent`.";
       };
     };
   };
 
   config = lib.mkIf cfg.agent.enable {
-    programs.gnupg.agent = {
-      inherit (cfg.agent)
-        enable
-        enableSSHSupport
-        ;
-    }
-    // cfg.agent.extraOptions;
+    programs.gnupg.agent = lib.mkMerge [
+      {
+        inherit (cfg.agent)
+          enable
+          enableSSHSupport
+          ;
+      }
+      cfg.agent.extraOptions
+    ];
   };
 
 }

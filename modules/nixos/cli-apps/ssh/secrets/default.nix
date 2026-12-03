@@ -26,14 +26,12 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "root";
-    # Read-only
     mode = "0444";
   };
 
   config = lib.mkIf cfg.enable {
-    # secrets
     ${namespace}.secrets = cfg.secretMappingFiles;
-    # etc configuration default path: `/etc/ssh`
+    # Installed below `/etc/ssh` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
   };
 }

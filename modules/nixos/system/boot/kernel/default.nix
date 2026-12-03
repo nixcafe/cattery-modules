@@ -63,43 +63,55 @@ let
 in
 {
   options.${namespace}.system.boot.kernel = with types; {
-    # Pick the kernel to boot: latest by default, or an explicit version.
-    useLatest = lib.mkEnableOption "the latest Linux kernel";
+    useLatest = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to use the latest Linux kernel.";
+    };
     version = mkOption {
       type = nullOr str;
       default = null;
       description = ''
-        Explicit Linux kernel version to use (e.g. '6.12', '6.6').
-        Takes precedence over `useLatest`. Ignored when
-        `useLatestZfsCompatible` is enabled.
+        Linux kernel version to use, for example `"6.12"`. Takes precedence
+        over {option}`useLatest`. Conflicts with {option}`useLatestZfsCompatible`.
       '';
     };
-    useLatestZfsCompatible = lib.mkEnableOption "the newest vanilla kernel whose ZFS module builds";
+    useLatestZfsCompatible = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to use the newest vanilla kernel whose ZFS module builds.";
+    };
     sysctl = mkOption {
       type = attrs;
       default = { };
-      description = "Kernel sysctl parameters to set (e.g. 'net.ipv4.ip_forward').";
+      description = "Kernel parameters merged into {option}`boot.kernel.sysctl`.";
     };
-    useIpForward = lib.mkEnableOption "IP forwarding";
+    useIpForward = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to enable IPv4 forwarding.";
+    };
   };
 
   config = lib.mkIf (cfg.useLatest || cfg.useLatestZfsCompatible || cfg.version != null) {
-    boot.kernelPackages = kernelPackages;
+    boot = {
+      inherit kernelPackages;
 
-    boot.zfs = lib.mkIf (cfg.useLatest || cfg.useLatestZfsCompatible) {
-      package = if cfg.useLatestZfsCompatible then pkgs.zfs else pkgs.zfs_unstable;
+      zfs = lib.mkIf (cfg.useLatest || cfg.useLatestZfsCompatible) {
+        package = if cfg.useLatestZfsCompatible then pkgs.zfs else pkgs.zfs_unstable;
+      };
+
+      kernel.sysctl =
+        (optionalAttrs cfg.useIpForward {
+          "net.ipv4.ip_forward" = 1;
+        })
+        // cfg.sysctl;
     };
-
-    boot.kernel.sysctl =
-      (optionalAttrs cfg.useIpForward {
-        "net.ipv4.ip_forward" = 1;
-      })
-      // cfg.sysctl;
 
     assertions = [
       {
         assertion = !(cfg.useLatestZfsCompatible && cfg.version != null);
-        message = "cattery.system.boot.kernel: `useLatestZfsCompatible` and an explicit `version` are mutually exclusive; pick one";
+        message = "cattery.system.boot.kernel: `useLatestZfsCompatible` and `version` are mutually exclusive";
       }
     ];
   };

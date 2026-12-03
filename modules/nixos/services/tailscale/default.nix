@@ -12,23 +12,24 @@ let
 in
 {
   options.${namespace}.services.tailscale = with types; {
-    enable = lib.mkEnableOption "tailscale";
+    enable = lib.mkEnableOption "Tailscale";
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.tailscale NixOS options merged at top level.";
+      description = "Additional options merged into `services.tailscale`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.tailscale = {
-      enable = true;
-    }
-    // cfg.extraOptions;
+    services.tailscale = lib.mkMerge [
+      {
+        enable = true;
+      }
+      cfg.extraOptions
+    ];
 
     ${namespace}.home.extraOptions = {
       home.packages = with pkgs; [
-        # network
         tailscale
       ];
     };

@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.room.server.nas = {
-    enable = lib.mkEnableOption "room server nas";
+    enable = lib.mkEnableOption "the NAS server room";
   };
 
   config = lib.mkIf cfg.enable {

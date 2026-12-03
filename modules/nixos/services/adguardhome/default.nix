@@ -10,7 +10,7 @@ let
 
   cfg = config.${namespace}.services.adguardhome;
 
-  # whole config via agenix secret, takes precedence over declarative settings
+  # Installs the full config from the secret over the declarative settings.
   secretConfigScript = pkgs.writeShellScript "adguardhome-secret-config" ''
     if [ -f "/etc/adguardhome/AdGuardHome.yaml" ]; then
       install -m 600 /etc/adguardhome/AdGuardHome.yaml "$STATE_DIRECTORY/AdGuardHome.yaml"
@@ -19,52 +19,51 @@ let
 in
 {
   options.${namespace}.services.adguardhome = with types; {
-    enable = lib.mkEnableOption "adguardhome";
+    enable = lib.mkEnableOption "AdGuard Home";
     package = lib.mkPackageOption pkgs "adguardhome" { };
     openFirewall = mkOption {
       type = bool;
       default = true;
-      description = "Open firewall ports for the web interface (TCP) and DNS resolver (53).";
+      description = "Whether to open the firewall for the web interface and DNS (port 53).";
     };
     allowDHCP = mkOption {
       type = bool;
       default = cfg.settings.dhcp.enabled or false;
-      description = "Allow AdGuard Home to open raw sockets (CAP_NET_RAW), required for the integrated DHCP server.";
+      description = "Whether to allow AdGuard Home to open raw sockets, as required by its DHCP server.";
     };
     mutableSettings = mkOption {
       type = bool;
       default = true;
-      description = "Allow changes made on the AdGuard Home web interface to persist between service restarts.";
+      description = "Whether changes made in the web interface persist across service restarts.";
     };
     settings = mkOption {
       type = nullOr attrs;
       default = null;
       description = ''
-        AdGuard Home configuration. Refer to
+        AdGuard Home configuration. See
         <https://github.com/AdguardTeam/AdGuardHome/wiki/Configuration#configuration-file>
-        for details on supported values.
+        for the supported values.
 
         Ignored when {option}`useWizard` is enabled.
       '';
     };
-    useWizard =
-      lib.mkEnableOption "use the host AdGuardHome.yaml configuration file instead of declarative settings"
-      // {
-        description = ''
-          Whether to use the full AdGuardHome.yaml config file managed through agenix
-          instead of declarative {option}`settings`. Requires the agenix secret
-          `adguardhome/AdGuardHome.yaml` declared under `cattery.secrets`.
-        '';
-      };
+    useWizard = mkOption {
+      type = bool;
+      default = false;
+      description = ''
+        Whether to use the AdGuardHome.yaml file from the
+        `adguardhome/AdGuardHome.yaml` secret instead of {option}`settings`.
+      '';
+    };
     extraArgs = mkOption {
       type = listOf str;
       default = [ ];
-      description = "Extra command line parameters passed to the adguardhome binary.";
+      description = "Extra command line arguments passed to AdGuard Home.";
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.adguardhome NixOS options merged at top level.";
+      description = "Additional options merged into `services.adguardhome`.";
     };
   };
 
@@ -73,20 +72,22 @@ in
       allowedUDPPorts = [ 53 ];
       allowedTCPPorts = [ 53 ];
     };
-    services.adguardhome = {
-      enable = true;
-      inherit (cfg)
-        package
-        openFirewall
-        allowDHCP
-        mutableSettings
-        extraArgs
-        ;
-      # Keep `settings' null in wizard mode so AdGuardHome uses the config
-      # file installed from the agenix secret instead of a generated one.
-      settings = lib.mkIf (!cfg.useWizard) cfg.settings;
-    }
-    // cfg.extraOptions;
+    services.adguardhome = lib.mkMerge [
+      {
+        enable = true;
+        inherit (cfg)
+          package
+          openFirewall
+          allowDHCP
+          mutableSettings
+          extraArgs
+          ;
+        # Keep `settings` null in wizard mode so AdGuard Home uses the config
+        # file installed from the secret instead of a generated one.
+        settings = lib.mkIf (!cfg.useWizard) cfg.settings;
+      }
+      cfg.extraOptions
+    ];
 
     systemd.services.adguardhome = lib.mkIf (cfg.useWizard && cfg.secrets.enable) {
       serviceConfig.ExecStartPre = lib.mkAfter [

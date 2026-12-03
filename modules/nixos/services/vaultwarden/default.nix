@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.services.vaultwarden = with types; {
-    enable = lib.mkEnableOption "vaultwarden";
+    enable = lib.mkEnableOption "Vaultwarden";
     dbBackend = lib.mkOption {
       type = enum [
         "sqlite"
@@ -19,35 +19,36 @@ in
         "postgresql"
       ];
       default = "sqlite";
-      description = ''
-        Which database backend vaultwarden will be using.
-      '';
+      description = "Database backend of Vaultwarden.";
     };
     configFile = {
       settingsPath = mkOption {
         type = path;
         default = "/etc/vaultwarden/vaultwarden.env";
         description = ''
-          config manual ref: <https://github.com/dani-garcia/vaultwarden/blob/main/.env.template>
+          Environment file with the Vaultwarden configuration. See
+          <https://github.com/dani-garcia/vaultwarden/blob/main/.env.template>.
         '';
       };
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.vaultwarden NixOS options merged at top level.";
+      description = "Additional options merged into `services.vaultwarden`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.vaultwarden = {
-      enable = true;
-      inherit (cfg) dbBackend;
-      # override default config
-      config = mkForce { };
-      environmentFile = cfg.configFile.settingsPath;
-    }
-    // cfg.extraOptions;
+    services.vaultwarden = lib.mkMerge [
+      {
+        enable = true;
+        inherit (cfg) dbBackend;
+        # Configure through environmentFile only
+        config = mkForce { };
+        environmentFile = cfg.configFile.settingsPath;
+      }
+      cfg.extraOptions
+    ];
   };
 
 }

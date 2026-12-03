@@ -9,7 +9,7 @@ let
 in
 {
   options.${namespace}.desktop.addons.xdg-portal = {
-    enable = lib.mkEnableOption "xdg portal";
+    enable = lib.mkEnableOption "XDG desktop portals";
   };
 
   config = lib.mkIf cfg.enable {

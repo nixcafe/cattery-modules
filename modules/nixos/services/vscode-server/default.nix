@@ -11,22 +11,26 @@ let
 in
 {
   options.${namespace}.services.vscode-server = with types; {
-    enable = lib.mkEnableOption "vscode server";
+    enable = lib.mkEnableOption "the VS Code server";
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.vscode-server NixOS options merged at top level.";
+      description = "Additional options merged into `services.vscode-server`.";
     };
-    persistence = lib.mkEnableOption "add files and directories to impermanence" // {
+    persistence = lib.mkOption {
+      type = lib.types.bool;
       default = true;
+      description = "Whether to persist the state of this module with impermanence.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.vscode-server = {
-      enable = true;
-    }
-    // cfg.extraOptions;
+    services.vscode-server = lib.mkMerge [
+      {
+        enable = true;
+      }
+      cfg.extraOptions
+    ];
 
     ${namespace}.home.extraOptions = {
       ${namespace}.system.impermanence = lib.mkIf cfg.persistence {

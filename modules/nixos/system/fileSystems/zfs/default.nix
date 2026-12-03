@@ -11,63 +11,67 @@ let
 in
 {
   options.${namespace}.system.fileSystems.zfs = with types; {
-    enable = lib.mkEnableOption "zfs file system. Requires `networking.hostId` to be set";
+    enable = lib.mkEnableOption "ZFS support";
     autoScrub = {
       enable = mkOption {
         type = bool;
         default = true;
-        description = "Enable periodic ZFS pool scrubbing.";
+        description = "Whether to scrub ZFS pools periodically.";
       };
       interval = mkOption {
         type = str;
         default = "weekly";
-        description = "ZFS scrub interval (weekly, monthly, etc.).";
+        description = "Interval of ZFS pool scrubs, in {manpage}`systemd.time(7)` format.";
       };
     };
     autoSnapshot = {
       enable = mkOption {
         type = bool;
         default = false;
-        description = "Enable automatic ZFS snapshots.";
+        description = "Whether to take ZFS snapshots automatically.";
       };
     };
     trim = {
       enable = mkOption {
         type = bool;
         default = true;
-        description = "Enable periodic TRIM for SSDs in ZFS pools.";
+        description = "Whether to TRIM ZFS pools periodically.";
       };
       interval = mkOption {
         type = str;
         default = "weekly";
-        description = "ZFS TRIM interval (weekly, monthly, etc.).";
+        description = "Interval of ZFS pool TRIM runs, in {manpage}`systemd.time(7)` format.";
       };
     };
-    persistence = lib.mkEnableOption "add files and directories to impermanence" // {
+    persistence = lib.mkOption {
+      type = lib.types.bool;
       default = true;
+      description = "Whether to persist the state of this module with impermanence.";
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra ZFS NixOS options merged at top level.";
+      description = "Additional options merged into `services.zfs`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
     boot.supportedFilesystems = [ "zfs" ];
 
-    services.zfs = {
-      autoScrub = lib.mkIf cfg.autoScrub.enable {
-        inherit (cfg.autoScrub) enable interval;
-      };
-      autoSnapshot = lib.mkIf cfg.autoSnapshot.enable {
-        enable = true;
-      };
-      trim = lib.mkIf cfg.trim.enable {
-        inherit (cfg.trim) enable interval;
-      };
-    }
-    // cfg.extraOptions;
+    services.zfs = lib.mkMerge [
+      {
+        autoScrub = lib.mkIf cfg.autoScrub.enable {
+          inherit (cfg.autoScrub) enable interval;
+        };
+        autoSnapshot = lib.mkIf cfg.autoSnapshot.enable {
+          enable = true;
+        };
+        trim = lib.mkIf cfg.trim.enable {
+          inherit (cfg.trim) enable interval;
+        };
+      }
+      cfg.extraOptions
+    ];
 
     ${namespace}.system.impermanence = lib.mkIf cfg.persistence {
       directories = [

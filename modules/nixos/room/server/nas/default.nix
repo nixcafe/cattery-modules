@@ -5,70 +5,94 @@
   ...
 }:
 let
-  inherit (lib) mkOption types mkDefault;
+  inherit (lib) mkDefault;
   inherit (lib.${namespace}.module) mkDefaultEnabled;
 
   cfg = config.${namespace}.room.server.nas;
-
-  mkServiceOption =
-    desc:
-    mkOption {
-      type = types.bool;
-      default = true;
-      description = desc;
-    };
 in
 {
   options.${namespace}.room.server.nas = {
-    enable = lib.mkEnableOption "room server nas";
+    enable = lib.mkEnableOption "the NAS server room";
 
     samba = {
-      enable = mkServiceOption "samba server";
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to enable the Samba server.";
+      };
     };
     avahi = {
-      enable = mkServiceOption "avahi mDNS";
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to enable Avahi mDNS.";
+      };
     };
     zfs = {
-      enable = mkOption {
-        type = types.bool;
+      enable = lib.mkOption {
+        type = lib.types.bool;
         default = false;
-        description = "zfs file system. Requires `networking.hostId` to be set.";
+        description = "Whether to enable ZFS. Requires {option}`networking.hostId` to be set.";
       };
     };
     samba-wsdd = {
-      enable = mkServiceOption "samba wsdd";
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to enable WS-Discovery for Samba.";
+      };
     };
     sanoid = {
-      enable = mkServiceOption "sanoid zfs snapshot";
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to enable ZFS snapshots with sanoid.";
+      };
     };
     syncoid = {
-      enable = mkServiceOption "syncoid zfs replication";
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to enable ZFS replication with syncoid.";
+      };
     };
     beszel = {
-      enable = mkServiceOption "beszel monitoring";
-      hub.enable = mkOption {
-        type = types.bool;
+      enable = lib.mkOption {
+        type = lib.types.bool;
         default = true;
-        description = "beszel hub (web dashboard). Set false if running hub in Docker.";
+        description = "Whether to enable Beszel monitoring.";
       };
-      agent.enable = mkOption {
-        type = types.bool;
+      hub.enable = lib.mkOption {
+        type = lib.types.bool;
         default = true;
-        description = "beszel agent (data collector). Set false if running agent in Docker.";
+        description = "Whether to run the Beszel hub. Disable this when the hub runs in Docker.";
+      };
+      agent.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to run the Beszel agent. Disable this when the agent runs in Docker.";
       };
     };
     netdata = {
-      enable = mkOption {
-        type = types.bool;
+      enable = lib.mkOption {
+        type = lib.types.bool;
         default = false;
-        description = "netdata monitoring. Heavy, conflicts with beszel.";
+        description = "Whether to enable Netdata monitoring. Netdata is heavy and conflicts with Beszel.";
       };
     };
     nfs = {
-      enable = mkServiceOption "nfs server";
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to enable the NFS server.";
+      };
     };
     target = {
-      enable = mkServiceOption "target iscsi";
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether to enable the iSCSI target.";
+      };
     };
   };
 
@@ -111,7 +135,7 @@ in
       system.fileSystems.zfs = lib.mkIf cfg.zfs.enable mkDefaultEnabled;
     };
 
-    # disable sudo password
+    # Passwordless sudo for wheel users
     security.sudo.wheelNeedsPassword = false;
   };
 }

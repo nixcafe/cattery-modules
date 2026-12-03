@@ -12,16 +12,18 @@ let
 in
 {
   options.${namespace}.desktop.hyprland.theme.charm-cat = {
-    enable = lib.mkEnableOption "charm-cat theme";
+    enable = lib.mkEnableOption "the charm-cat Hyprland theme";
     greetd = {
-      enable = lib.mkEnableOption "greetd for hyprland" // {
+      enable = lib.mkOption {
+        type = lib.types.bool;
         default = true;
+        description = "Whether to use greetd as the login manager.";
       };
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # greetd for login
+    # greetd as the login manager
     services.greetd = lib.mkIf cfg.greetd.enable {
       enable = true;
       settings = {
@@ -32,7 +34,7 @@ in
       };
     };
 
-    # hyprland and wayland
+    # PAM service used by hyprlock
     security.pam.services.hyprlock = { };
 
     ${namespace}.desktop.hyprland = {

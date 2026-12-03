@@ -25,14 +25,12 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "nginx";
-    # Read-only
     mode = "0440";
   };
 
   config = lib.mkIf cfg.enable {
-    # secrets
     ${namespace}.secrets = cfg.secretMappingFiles;
-    # etc configuration default path: `/etc/nginx/conf.d`
+    # Installed below `/etc/nginx/conf.d` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
   };
 }

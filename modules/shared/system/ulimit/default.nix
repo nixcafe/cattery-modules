@@ -11,13 +11,11 @@ let
 in
 {
   options.${namespace}.system.ulimit = {
-    enable = lib.mkEnableOption "ulimit";
+    enable = lib.mkEnableOption "the open files limit";
     openFilesLimit = mkOption {
       type = types.int;
       default = 2048;
-      description = ''
-        Maximum number of open file descriptors.
-      '';
+      description = "Maximum number of open file descriptors.";
     };
   };
 

@@ -37,14 +37,12 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "cloudflared";
-    # Read-only
     mode = "0400";
   };
 
   config = lib.mkIf cfg.enable {
-    # secrets
     ${namespace}.secrets = cfg.secretMappingFiles;
-    # etc configuration default path: `/etc/cloudflared/credentials`
+    # Installed below `/etc/cloudflared/credentials` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
   };
 }

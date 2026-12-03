@@ -12,23 +12,25 @@ let
 in
 {
   options.${namespace}.desktop.addons.catppuccin = with types; {
-    enable = lib.mkEnableOption "catppuccin";
-    autoEnable = lib.mkEnableOption "all Catppuccin integrations by default" // {
+    enable = lib.mkEnableOption "Catppuccin";
+    autoEnable = lib.mkOption {
+      type = lib.types.bool;
       default = cfg.enable;
+      description = "Whether to enable all Catppuccin integrations by default.";
     };
     extraOptions = mkOption {
       type = attrs;
       default = user.settings.catppuccin.global or { };
-      description = ''
-        Extra options to pass to the catppuccin NixOS module.
-      '';
+      description = "Additional options merged into `catppuccin`.";
     };
   };
 
-  config = {
-    catppuccin = {
-      inherit (cfg) autoEnable enable;
-    }
-    // cfg.extraOptions;
+  config = lib.mkIf cfg.enable {
+    catppuccin = lib.mkMerge [
+      {
+        inherit (cfg) autoEnable enable;
+      }
+      cfg.extraOptions
+    ];
   };
 }

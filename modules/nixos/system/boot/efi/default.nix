@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.system.boot.efi = with types; {
-    enable = lib.mkEnableOption "boot efi";
+    enable = lib.mkEnableOption "systemd-boot on EFI systems";
     configurationLimit = mkOption {
       type = int;
       default = 100;
@@ -19,15 +19,16 @@ in
     };
   };
 
-  # UEFI support
   config = lib.mkIf cfg.enable {
-    # use systemd-boot as the bootloader
-    boot.loader.systemd-boot.enable = true;
-    boot.loader.efi.canTouchEfiVariables = true;
-    boot.loader.systemd-boot.configurationLimit = cfg.configurationLimit;
-
-    # https://github.com/NixOS/nixpkgs/blob/nixos-unstable/nixos/modules/system/boot/loader/systemd-boot/systemd-boot.nix
-    boot.loader.systemd-boot.editor = false;
+    boot.loader = {
+      systemd-boot = {
+        enable = true;
+        inherit (cfg) configurationLimit;
+        # Disallow editing the kernel command line at boot
+        editor = false;
+      };
+      efi.canTouchEfiVariables = true;
+    };
   };
 
 }

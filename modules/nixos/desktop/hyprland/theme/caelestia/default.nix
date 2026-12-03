@@ -11,18 +11,17 @@ let
 in
 {
   options.${namespace}.desktop.hyprland.theme.caelestia = {
-    enable = lib.mkEnableOption "caelestia theme";
+    enable = lib.mkEnableOption "the Caelestia Hyprland theme";
   };
 
   config = lib.mkIf cfg.enable {
-    # sddm for login
+    # SDDM as the login manager
     services.displayManager.sddm = {
       enable = true;
       autoNumlock = true;
       wayland.enable = true;
     };
 
-    # hyprland compositor
     ${namespace}.desktop.hyprland = {
       enable = mkDefault true;
     };

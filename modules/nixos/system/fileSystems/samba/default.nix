@@ -15,14 +15,11 @@ let
     mapAttrs'
     ;
 
-  # By default, CIFS shares are mounted as root.
-  # If mounting as user is desirable, `uid`, `gid`
-  # and usergroup arguments can be provided as part of the filesystem options:
+  # Mount shares as the primary user by default.
   inherit (config.${namespace}.user) uid gid;
 
   cfg = config.${namespace}.system.fileSystems.samba;
 
-  # type
   sambaType = types.submodule (
     { name, ... }:
     {
@@ -30,12 +27,12 @@ let
         hostUrl = mkOption {
           type = str;
           default = "";
-          description = "Host URL or IP address of the Samba server.";
+          description = "Hostname or IP address of the Samba server.";
         };
         binds = mkOption {
           type = attrsOf (bindType name);
           default = { };
-          description = "Samba share bindings mapping share names to their mount configuration.";
+          description = "Samba shares to mount, keyed by share name.";
         };
       };
     }
@@ -47,33 +44,31 @@ let
         uid = mkOption {
           type = int;
           default = uid;
-          description = "User ID to own the mounted files.";
+          description = "UID that owns the mounted files.";
         };
         gid = mkOption {
           type = int;
           default = gid;
-          description = "Group ID to own the mounted files.";
+          description = "GID that owns the mounted files.";
         };
         autoMountOpts = mkOption {
           type = str;
-          description = "Systemd automount options to prevent hanging on network split.";
-          # this line prevents hanging on network split
+          description = "systemd automount options that keep the mount from hanging when the server is unreachable.";
           default = "x-systemd.automount,noauto,x-systemd.idle-timeout=60,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
         };
         secretsPath = mkOption {
           type = path;
           default = "/etc/samba/secrets/${sambaName}.conf";
-          description = "Path to the credentials file for this Samba share.";
+          description = "Credentials file used to mount the share.";
         };
         extraOptions = mkOption {
           type = listOf str;
           default = [ ];
-          description = "Extra CIFS mount options for this share.";
+          description = "Additional CIFS mount options.";
         };
       };
     };
 
-  # object
   toFileSystem =
     _: value:
     (mapAttrs' (
@@ -90,11 +85,11 @@ let
 in
 {
   options.${namespace}.system.fileSystems.samba = with types; {
-    enable = lib.mkEnableOption "samba client";
+    enable = lib.mkEnableOption "CIFS mounts of Samba shares";
     client = mkOption {
       type = attrsOf sambaType;
       default = { };
-      description = "Samba client server configurations keyed by server name.";
+      description = "Samba servers to mount shares from, keyed by name.";
     };
   };
 

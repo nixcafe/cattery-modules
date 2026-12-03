@@ -30,14 +30,12 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "forgejo";
-    # Read-only
     mode = "0400";
   };
 
   config = lib.mkIf cfg.enable {
-    # secrets
     ${namespace}.secrets = cfg.secretMappingFiles;
-    # etc configuration default path: `/etc/forgejo/conf`
+    # Installed below `/etc/forgejo/conf` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
   };
 }

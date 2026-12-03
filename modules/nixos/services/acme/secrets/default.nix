@@ -42,14 +42,12 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "acme";
-    # Read-only
     mode = "0400";
   };
 
   config = lib.mkIf cfg.enable {
-    # secrets
     ${namespace}.secrets = cfg.secretMappingFiles;
-    # etc configuration default path: `/etc/acme/env`
+    # Installed below `/etc/acme/env` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
   };
 }

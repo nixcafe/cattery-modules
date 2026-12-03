@@ -13,10 +13,9 @@ let
 
   cfgParent = config.${namespace}.nix;
   cfg = cfgParent.secrets;
-
-  # Can store encrypted tokens.
 in
 {
+  # Extra nix.conf settings, such as access tokens, kept in an encrypted file.
   options.${namespace}.nix.secrets = mkAppSecretsOption {
     enable = false;
     appName = "nix";
@@ -34,14 +33,12 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "root";
-    # Read-only
     mode = "0444";
   };
 
   config = lib.mkIf cfg.enable {
-    # secrets
     ${namespace}.secrets = cfg.secretMappingFiles;
-    # etc configuration default path: `/etc/nix`
+    # Installed below `/etc/nix` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
 
     nix.extraOptions = mkAfter ''

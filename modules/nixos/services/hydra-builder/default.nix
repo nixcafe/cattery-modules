@@ -12,7 +12,7 @@ let
 in
 {
   options.${namespace}.services.hydra-builder = {
-    enable = mkEnableOption "the Hydra build agent, which connects to the queue runner over gRPC";
+    enable = mkEnableOption "the Hydra build agent";
 
     package = lib.mkPackageOption pkgs "hydra-builder" { };
 
@@ -20,8 +20,8 @@ in
       type = types.singleLineStr;
       example = "http://hydra.example.org:50051";
       description = ''
-        Address of the queue runner's gRPC endpoint. See
-        `services.hydra.queueRunner.grpc` on the Hydra server.
+        Address of the gRPC endpoint of the queue runner. See
+        {option}`services.hydra.queueRunner.grpc` on the Hydra server.
       '';
     };
 
@@ -33,9 +33,9 @@ in
         systems = [ "x86_64-linux" ];
       };
       description = ''
-        Builder settings written to `/etc/hydra/builder.toml`. Values omitted
-        here fall back to the upstream defaults (for example `systems` and
-        `supportedFeatures` are read from Nix).
+        Builder settings written to {file}`/etc/hydra/builder.toml`. Omitted
+        values use the upstream defaults, for example `systems` and
+        `supportedFeatures` are read from Nix.
       '';
     };
 
@@ -43,9 +43,9 @@ in
       type = types.nullOr types.path;
       default = null;
       description = ''
-        Path to a file holding the authorization token. The token has to be
-        listed in the queue runner's
-        `services.hydra.queueRunner.settings.tokenPaths`.
+        Path to a file containing the authorization token. The token must be
+        listed in {option}`services.hydra.queueRunner.settings.tokenPaths` of
+        the queue runner.
       '';
     };
 
@@ -53,35 +53,49 @@ in
       type = types.nullOr (
         types.submodule {
           options = {
-            serverRootCaCertPath = mkOption { type = types.path; };
-            clientCertPath = mkOption { type = types.path; };
-            clientKeyPath = mkOption { type = types.path; };
-            domainName = mkOption { type = types.singleLineStr; };
+            serverRootCaCertPath = mkOption {
+              type = types.path;
+              description = "Path to the root CA certificate used to verify the queue runner server.";
+            };
+            clientCertPath = mkOption {
+              type = types.path;
+              description = "Path to the client certificate used to authenticate to the queue runner.";
+            };
+            clientKeyPath = mkOption {
+              type = types.path;
+              description = "Path to the private key for the client certificate.";
+            };
+            domainName = mkOption {
+              type = types.singleLineStr;
+              description = "TLS server name verified against the queue runner certificate.";
+            };
           };
         }
       );
       default = null;
-      description = "mTLS material used to authenticate against the queue runner.";
+      description = "mTLS certificates and key used to authenticate to the queue runner.";
     };
 
     extraOptions = mkOption {
       type = types.attrs;
       default = { };
-      description = "Extra options merged into `services.hydra-builder`.";
+      description = "Additional options merged into `services.hydra-builder`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.hydra-builder = {
-      enable = true;
-      inherit (cfg)
-        package
-        queueRunnerAddr
-        authorizationFile
-        mtls
-        settings
-        ;
-    }
-    // cfg.extraOptions;
+    services.hydra-builder = lib.mkMerge [
+      {
+        enable = true;
+        inherit (cfg)
+          package
+          queueRunnerAddr
+          authorizationFile
+          mtls
+          settings
+          ;
+      }
+      cfg.extraOptions
+    ];
   };
 }

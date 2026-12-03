@@ -19,7 +19,7 @@ let
 in
 {
   options.${namespace}.services.k3s = with types; {
-    enable = mkEnableOption "K3s Kubernetes";
+    enable = mkEnableOption "K3s";
     package = mkPackageOption pkgs "k3s" { };
     role = mkOption {
       type = enum [
@@ -27,26 +27,34 @@ in
         "agent"
       ];
       default = "server";
-      description = "Whether this node runs as a K3s server or agent.";
+      description = "Role of this K3s node.";
     };
     serverAddr = mkOption {
       type = str;
       default = "";
       example = "https://10.0.0.10:6443";
-      description = "K3s server address used by agents or additional servers to join a cluster.";
+      description = "Address of the K3s server that agents and additional servers join.";
     };
     tokenFile = mkOption {
       type = nullOr path;
       default = null;
-      description = "File containing the K3s server token. Prefer this over putting a token in the Nix store.";
+      description = "File containing the K3s server token.";
     };
     agentTokenFile = mkOption {
       type = nullOr path;
       default = null;
       description = "File containing the K3s agent token. Only used on server nodes.";
     };
-    clusterInit = mkEnableOption "K3s embedded etcd cluster initialization";
-    disableAgent = mkEnableOption "K3s server-only mode (do not run the local agent)";
+    clusterInit = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to initialize a new cluster with embedded etcd.";
+    };
+    disableAgent = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to run the server without the local agent.";
+    };
     disable = mkOption {
       type = listOf str;
       default = [ ];
@@ -54,12 +62,12 @@ in
         "traefik"
         "servicelb"
       ];
-      description = "K3s packaged components to disable.";
+      description = "Packaged K3s components to disable.";
     };
     extraFlags = mkOption {
       type = listOf str;
       default = [ ];
-      description = "Additional flags passed to the K3s command.";
+      description = "Additional flags passed to K3s.";
     };
     configPath = mkOption {
       type = nullOr path;
@@ -79,17 +87,17 @@ in
     manifests = mkOption {
       type = attrs;
       default = { };
-      description = "K3s auto-deploying manifests, passed through to services.k3s.manifests.";
+      description = "Auto-deployed manifests assigned to {option}`services.k3s.manifests`.";
     };
     autoDeployCharts = mkOption {
       type = attrs;
       default = { };
-      description = "K3s auto-deploying Helm charts, passed through to services.k3s.autoDeployCharts.";
+      description = "Auto-deployed Helm charts assigned to {option}`services.k3s.autoDeployCharts`.";
     };
     charts = mkOption {
       type = attrs;
       default = { };
-      description = "K3s local Helm charts, passed through to services.k3s.charts.";
+      description = "Local Helm charts assigned to {option}`services.k3s.charts`.";
     };
     extraPackages = mkOption {
       type = listOf package;
@@ -97,38 +105,44 @@ in
         kubectl
         kubernetes-helm
       ];
-      description = "Additional Kubernetes command-line packages installed on the host.";
+      description = "Kubernetes command line tools installed on the host.";
     };
-    openFirewall = mkEnableOption "K3s firewall ports";
+    openFirewall = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to open the K3s ports in the firewall.";
+    };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.k3s NixOS options merged at top level.";
+      description = "Additional options merged into `services.k3s`.";
     };
   };
 
   config = mkIf cfg.enable {
-    services.k3s = {
-      enable = true;
-      inherit (cfg)
-        package
-        role
-        serverAddr
-        tokenFile
-        agentTokenFile
-        clusterInit
-        disableAgent
-        disable
-        extraFlags
-        configPath
-        nodeName
-        nodeIP
-        manifests
-        autoDeployCharts
-        charts
-        ;
-    }
-    // cfg.extraOptions;
+    services.k3s = lib.mkMerge [
+      {
+        enable = true;
+        inherit (cfg)
+          package
+          role
+          serverAddr
+          tokenFile
+          agentTokenFile
+          clusterInit
+          disableAgent
+          disable
+          extraFlags
+          configPath
+          nodeName
+          nodeIP
+          manifests
+          autoDeployCharts
+          charts
+          ;
+      }
+      cfg.extraOptions
+    ];
 
     environment.systemPackages = cfg.extraPackages;
 

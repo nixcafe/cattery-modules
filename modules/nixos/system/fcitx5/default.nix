@@ -10,14 +10,15 @@ let
 in
 {
   options.${namespace}.system.fcitx5 = {
-    enable = lib.mkEnableOption "fcitx5";
-    persistence = lib.mkEnableOption "add files and directories to impermanence" // {
+    enable = lib.mkEnableOption "the Fcitx5 input method";
+    persistence = lib.mkOption {
+      type = lib.types.bool;
       default = true;
+      description = "Whether to persist the state of this module with impermanence.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # fcitx5
     i18n.inputMethod = {
       enable = true;
       type = "fcitx5";
@@ -34,7 +35,6 @@ in
 
     ${namespace}.home.extraOptions = {
       home.packages = with pkgs; [
-        # cli stuff
         rime-cli
       ];
 

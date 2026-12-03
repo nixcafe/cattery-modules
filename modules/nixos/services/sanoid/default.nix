@@ -11,8 +11,12 @@ let
 in
 {
   options.${namespace}.services.sanoid = with types; {
-    enable = lib.mkEnableOption "sanoid zfs snapshot";
-    useWizard = lib.mkEnableOption "sanoid use host config";
+    enable = lib.mkEnableOption "ZFS snapshots with sanoid";
+    useWizard = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to install {option}`configFile.settingsPath` from the secrets.";
+    };
     configFile = {
       settingsPath = mkOption {
         type = path;
@@ -23,21 +27,18 @@ in
     templates = mkOption {
       type = attrs;
       default = { };
-      description = "Sanoid snapshot templates.";
+      description = "Snapshot templates assigned to {option}`services.sanoid.templates`.";
     };
     datasets = mkOption {
       type = attrs;
       default = { };
-      description = "Sanoid dataset configurations.";
+      description = "Datasets assigned to {option}`services.sanoid.datasets`.";
     };
     interval = mkOption {
       type = str;
       default = "hourly";
       example = "daily";
-      description = ''
-        Run sanoid at this interval (systemd.time format).
-        The default is to run hourly.
-      '';
+      description = "Interval at which sanoid runs, in {manpage}`systemd.time(7)` format.";
     };
     extraArgs = mkOption {
       type = listOf str;
@@ -46,29 +47,33 @@ in
         "--verbose"
         "--debug"
       ];
-      description = "Extra arguments passed to the sanoid command.";
+      description = "Extra arguments passed to sanoid.";
     };
-    persistence = lib.mkEnableOption "add files and directories to impermanence" // {
+    persistence = lib.mkOption {
+      type = lib.types.bool;
       default = true;
+      description = "Whether to persist the state of this module with impermanence.";
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.sanoid NixOS options merged at top level.";
+      description = "Additional options merged into `services.sanoid`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.sanoid = {
-      enable = true;
-      inherit (cfg)
-        interval
-        extraArgs
-        templates
-        datasets
-        ;
-    }
-    // cfg.extraOptions;
+    services.sanoid = lib.mkMerge [
+      {
+        enable = true;
+        inherit (cfg)
+          interval
+          extraArgs
+          templates
+          datasets
+          ;
+      }
+      cfg.extraOptions
+    ];
 
     ${namespace}.system.impermanence = lib.mkIf (!cfg.useWizard && cfg.persistence) {
       directories = [

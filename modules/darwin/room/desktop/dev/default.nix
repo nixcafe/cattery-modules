@@ -11,14 +11,14 @@ let
 in
 {
   options.${namespace}.room.desktop.dev = {
-    enable = lib.mkEnableOption "room desktop dev";
+    enable = lib.mkEnableOption "the desktop dev room";
   };
 
   config = lib.mkIf cfg.enable {
     ${namespace} = {
       room.basis = mkDefaultEnabled;
 
-      # shared
+      # Shared modules
       cli-apps = {
         security.fido2 = mkDefaultEnabled;
       };

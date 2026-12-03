@@ -26,17 +26,14 @@ in
       user = config.${namespace}.user.name;
     };
     buildTargetPath = name: files.${name}.path;
-    # The runner reads the token through systemd `LoadCredential=` (as root),
-    # so the decrypted file only needs to be root-readable.
+    # systemd reads the token as root through `LoadCredential=`.
     owner = "root";
     mode = "0400";
   };
 
   config = lib.mkIf cfg.enable {
-    # Register the age secret and expose it as a stable `/etc` path, matching
-    # the other cattery app secrets:
-    #   /etc/forgejo-runner/<instance>.token
     ${namespace}.secrets = cfg.secretMappingFiles;
+    # Installed as `/etc/forgejo-runner/<instance>.token` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
   };
 }

@@ -22,28 +22,28 @@ in
           options = with types; {
             device = mkOption {
               type = str;
-              description = "Block device path for the BTRFS filesystem (e.g. /dev/sda1).";
+              description = "Block device of the Btrfs file system, for example {file}`/dev/sda1`.";
             };
             tempDir = mkOption {
               type = str;
               default = "/btrfs_${config.subvol}_tmp";
-              description = "Temporary mount directory used during the BTRFS rollback process.";
+              description = "Temporary mount point used during the rollback.";
             };
             oldSubvolDir = mkOption {
               type = str;
               default = "old_${config.subvol}";
-              description = "Directory name where old snapshot subvolumes are archived.";
+              description = "Directory below the file system root where old subvolumes are archived.";
             };
             subvol = mkOption {
               type = str;
               default = name;
-              description = "Name of the BTRFS subvolume to manage.";
+              description = "Btrfs subvolume to recreate.";
             };
           };
         }
       )
     );
-    description = "Per-filesystem BTRFS subvolume rollback configuration for impermanence. Creates an initrd systemd service that rolls back snapshots on boot.";
+    description = "Btrfs subvolumes recreated on every boot. The previous subvolume is archived and archives older than 30 days are deleted.";
     default = { };
   };
 
@@ -56,7 +56,7 @@ in
         # The script needs to run to completion before this service is done
         serviceConfig = {
           Type = "oneshot";
-          # NOTE: to be able to see errors in your script do this
+          # Show script errors on the console
           StandardOutput = "journal+console";
           StandardError = "journal+console";
         };

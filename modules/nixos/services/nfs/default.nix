@@ -11,13 +11,17 @@ let
 in
 {
   options.${namespace}.services.nfs = with types; {
-    enable = lib.mkEnableOption "nfs server";
+    enable = lib.mkEnableOption "the NFS server";
     openFirewall = mkOption {
       type = bool;
       default = false;
-      description = "Open NFS ports (TCP/UDP 2049, 111) in the firewall.";
+      description = "Whether to open the NFS ports (2049 and 111) in the firewall.";
     };
-    useWizard = lib.mkEnableOption "nfs use host config";
+    useWizard = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to use {option}`configFile.settingsPath` instead of {option}`exports`.";
+    };
     configFile = {
       settingsPath = mkOption {
         type = path;
@@ -40,25 +44,29 @@ in
         }
       '';
       description = ''
-        NFS exports merged at <option>services.nfs.server.exports</option>.
-        See <option>services.nfs.server.exports</option> for the full format.
+        NFS exports assigned to {option}`services.nfs.server.exports`.
+        Ignored when {option}`useWizard` is enabled.
       '';
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.nfs.server NixOS options merged at top level.";
+      description = "Additional options merged into `services.nfs.server`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    services.nfs.server = {
-      enable = true;
-    }
-    // optionalAttrs (!cfg.useWizard) {
-      inherit (cfg) exports;
-    }
-    // cfg.extraOptions;
+    services.nfs.server = lib.mkMerge [
+      (
+        {
+          enable = true;
+        }
+        // optionalAttrs (!cfg.useWizard) {
+          inherit (cfg) exports;
+        }
+      )
+      cfg.extraOptions
+    ];
 
     networking.firewall = lib.mkIf cfg.openFirewall {
       allowedTCPPorts = [

@@ -24,46 +24,43 @@ let
 in
 {
   options.${namespace}.user = with types; {
-    addToAccounts = lib.mkEnableOption "add user to home accounts";
+    addToAccounts = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether to register the user's email, calendar and contact accounts
+        under {option}`accounts`.
+      '';
+    };
     injectHomeUser = mkOption {
       type = bool;
       default = cfg.settings.injectHomeUser or true;
       description = ''
-        Whether to inject the user into home-manager by setting
-        `home.username` and `home.homeDirectory`. Disable this when the
-        surrounding flake framework (e.g. purr) already injects the user.
-        Can also be controlled via `settings.injectHomeUser`.
+        Whether to set {option}`home.username` and {option}`home.homeDirectory`.
+        Disable it when the flake framework, such as purr, already sets them.
+        The default comes from `settings.injectHomeUser`.
       '';
     };
     name = mkOption {
       type = str;
       default = cfg.settings.name or "nixos";
-      description = ''
-        The name of the user account.
-      '';
+      description = "Name of the user account.";
     };
     realName = mkOption {
       type = nullOr str;
       default = cfg.settings.realName or cfg.name or null;
-      description = ''
-        The real (full) name of the user.
-      '';
+      description = "Full name of the user.";
     };
     email = {
       address = mkOption {
         type = nullOr str;
         default = cfg.settings.email.address or null;
-        description = ''
-          The email address of the user.
-        '';
+        description = "Email address of the user.";
       };
       userName = mkOption {
         type = nullOr str;
         default = cfg.email.address;
-        description = ''
-          The server username of this account. This will be used as
-          the SMTP, IMAP, and JMAP user name.
-        '';
+        description = "User name on the mail server, used for SMTP, IMAP and JMAP.";
       };
       imap = mkOption {
         type = nullOr (submodule {
@@ -71,20 +68,17 @@ in
             host = mkOption {
               type = str;
               example = "imap.example.org";
-              description = ''
-                Hostname of IMAP server.
-              '';
+              description = "Hostname of the IMAP server.";
             };
             port = mkOption {
               type = nullOr port;
               default = 993;
-              description = ''
-                The port of the IMAP server.
-              '';
+              description = "Port of the IMAP server.";
             };
           };
         });
         default = cfg.settings.email.imap or null;
+        description = "IMAP server of the email account.";
       };
       smtp = mkOption {
         type = nullOr (submodule {
@@ -92,20 +86,17 @@ in
             host = mkOption {
               type = str;
               example = "smtp.example.org";
-              description = ''
-                Hostname of SMTP server.
-              '';
+              description = "Hostname of the SMTP server.";
             };
             port = mkOption {
               type = nullOr port;
               default = 587;
-              description = ''
-                The port of the SMTP server.
-              '';
+              description = "Port of the SMTP server.";
             };
           };
         });
         default = cfg.settings.email.smtp or null;
+        description = "SMTP server of the email account.";
       };
     };
     calendar = mkOption {
@@ -121,24 +112,24 @@ in
                 type = str;
                 default = "${name}-calendar";
                 description = ''
-                  The name of the calendar account, used as the account
-                  identifier and displayed name.
+                  Name of the calendar account, used as its identifier and
+                  display name.
                 '';
               };
               primary = mkOption {
                 type = bool;
                 default = false;
                 description = ''
-                  Whether this is the primary calendar account. At most
-                  one account may be primary.
+                  Whether this is the primary calendar account. At most one
+                  account can be primary.
                 '';
               };
               primaryCollection = mkOption {
                 type = nullOr str;
                 default = null;
                 description = ''
-                  The primary collection of the account. Required when the
-                  account has multiple collections.
+                  Primary collection of the account. Required when the account
+                  has several collections.
                 '';
               };
               local = mkOption {
@@ -147,7 +138,7 @@ in
                     path = mkOption {
                       type = str;
                       default = "${home}/.calendar/${accountName}";
-                      description = "The path of the storage.";
+                      description = "Path of the local storage.";
                     };
                     type = mkOption {
                       type = enum [
@@ -155,24 +146,22 @@ in
                         "singlefile"
                       ];
                       default = "filesystem";
-                      description = "The type of the storage.";
+                      description = "Type of the storage.";
                     };
                     fileExt = mkOption {
                       type = nullOr str;
                       default = ".ics";
-                      description = "The file extension to use.";
+                      description = "File extension of stored items.";
                     };
                     encoding = mkOption {
                       type = nullOr str;
                       default = null;
-                      description = ''
-                        File encoding for items, both content and file name.
-                      '';
+                      description = "File encoding of items, for both content and file names.";
                     };
                   };
                 };
                 default = { };
-                description = "Local configuration for the calendar.";
+                description = "Local storage of the calendar.";
               };
               remote = mkOption {
                 type = nullOr (submodule {
@@ -183,12 +172,12 @@ in
                         "http"
                         "google_calendar"
                       ];
-                      description = "The type of the storage.";
+                      description = "Type of the storage.";
                     };
                     url = mkOption {
                       type = nullOr str;
                       default = null;
-                      description = "The URL of the storage.";
+                      description = "URL of the remote storage.";
                     };
                     userName = mkOption {
                       type = nullOr str;
@@ -202,14 +191,12 @@ in
                         "pass"
                         "caldav"
                       ];
-                      description = ''
-                        A command that prints the password to standard output.
-                      '';
+                      description = "Command that prints the password to standard output.";
                     };
                   };
                 });
                 default = null;
-                description = "Remote configuration for the calendar.";
+                description = "Remote storage of the calendar, or `null` for none.";
               };
             };
           }
@@ -217,10 +204,9 @@ in
       );
       default = cfg.settings.calendar or [ ];
       description = ''
-        A list of calendar accounts. Each account is injected into
-        `accounts.calendar.accounts.<name>` when
-        `cattery.user.addToAccounts` is enabled. The account name
-        defaults to `<user>-calendar` and can be overridden.
+        Calendar accounts. When {option}`cattery.user.addToAccounts` is enabled,
+        each one is added to `accounts.calendar.accounts.<name>`. Names default
+        to `<user>-calendar`.
       '';
     };
     contact = mkOption {
@@ -236,8 +222,8 @@ in
                 type = str;
                 default = "${name}-contact";
                 description = ''
-                  The name of the contact account, used as the account
-                  identifier and displayed name.
+                  Name of the contact account, used as its identifier and
+                  display name.
                 '';
               };
               local = mkOption {
@@ -246,7 +232,7 @@ in
                     path = mkOption {
                       type = str;
                       default = "${home}/.contacts/${accountName}";
-                      description = "The path of the storage.";
+                      description = "Path of the local storage.";
                     };
                     type = mkOption {
                       type = enum [
@@ -254,24 +240,22 @@ in
                         "singlefile"
                       ];
                       default = "filesystem";
-                      description = "The type of the storage.";
+                      description = "Type of the storage.";
                     };
                     fileExt = mkOption {
                       type = nullOr str;
                       default = ".vcf";
-                      description = "The file extension to use.";
+                      description = "File extension of stored items.";
                     };
                     encoding = mkOption {
                       type = nullOr str;
                       default = null;
-                      description = ''
-                        File encoding for items, both content and file name.
-                      '';
+                      description = "File encoding of items, for both content and file names.";
                     };
                   };
                 };
                 default = { };
-                description = "Local configuration for the contacts.";
+                description = "Local storage of the contacts.";
               };
               remote = mkOption {
                 type = nullOr (submodule {
@@ -282,12 +266,12 @@ in
                         "http"
                         "google_contacts"
                       ];
-                      description = "The type of the storage.";
+                      description = "Type of the storage.";
                     };
                     url = mkOption {
                       type = nullOr str;
                       default = null;
-                      description = "The URL of the storage.";
+                      description = "URL of the remote storage.";
                     };
                     userName = mkOption {
                       type = nullOr str;
@@ -301,14 +285,12 @@ in
                         "pass"
                         "carddav"
                       ];
-                      description = ''
-                        A command that prints the password to standard output.
-                      '';
+                      description = "Command that prints the password to standard output.";
                     };
                   };
                 });
                 default = null;
-                description = "Remote configuration for the contacts.";
+                description = "Remote storage of the contacts, or `null` for none.";
               };
             };
           }
@@ -316,34 +298,27 @@ in
       );
       default = cfg.settings.contact or [ ];
       description = ''
-        A list of contact accounts. Each account is injected into
-        `accounts.contact.accounts.<name>` when
-        `cattery.user.addToAccounts` is enabled. The account name
-        defaults to `<user>-contact` and can be overridden.
+        Contact accounts. When {option}`cattery.user.addToAccounts` is enabled,
+        each one is added to `accounts.contact.accounts.<name>`. Names default
+        to `<user>-contact`.
       '';
     };
     home = mkOption {
       type = nullOr str;
       default = config.home.homeDirectory;
       readOnly = true;
-      description = ''
-        The path to the user's home directory.
-      '';
+      description = "Home directory of the user.";
     };
     gpg = {
       signKey = mkOption {
         type = nullOr str;
         default = cfg.settings.gpg.signKey or null;
-        description = ''
-          The GPG key used for signing.
-        '';
+        description = "GPG key used for signing.";
       };
       encryptKey = mkOption {
         type = nullOr str;
         default = cfg.settings.gpg.encryptKey or null;
-        description = ''
-          The GPG key used for encryption.
-        '';
+        description = "GPG key used for encryption.";
       };
     };
     defaultUserShell = lib.mkOption {
@@ -354,15 +329,14 @@ in
         else
           null;
       description = ''
-        The default login shell for the user.
+        Login shell of the user. The default comes from the package named by
+        `settings.defaultUserShell`.
       '';
     };
     settings = mkOption {
       type = attrs;
       default = { };
-      description = ''
-        Extra settings passed through from the flake configuration.
-      '';
+      description = "User settings that provide the defaults of the other options.";
     };
   };
 
@@ -375,7 +349,6 @@ in
     })
 
     {
-      # add user to home accounts
       accounts.email.accounts = lib.mkIf cfg.addToAccounts {
         ${name} = {
           inherit (cfg) realName;

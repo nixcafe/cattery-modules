@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.desktop.lightdm = {
-    enable = lib.mkEnableOption "lightdm";
+    enable = lib.mkEnableOption "the LightDM display manager";
   };
 
   config = lib.mkIf cfg.enable {

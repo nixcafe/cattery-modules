@@ -11,7 +11,7 @@ let
 in
 {
   options.${namespace}.room.desktop.wsl = {
-    enable = lib.mkEnableOption "room desktop wsl";
+    enable = lib.mkEnableOption "the desktop WSL room";
   };
 
   config = lib.mkIf cfg.enable {

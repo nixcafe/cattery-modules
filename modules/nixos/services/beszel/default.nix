@@ -17,50 +17,50 @@ let
 in
 {
   options.${namespace}.services.beszel = with types; {
-    enable = lib.mkEnableOption "beszel monitoring";
+    enable = lib.mkEnableOption "Beszel monitoring";
     openFirewall = mkOption {
       type = bool;
       default = false;
-      description = "Open beszel hub port (TCP 8090 by default) in the firewall.";
+      description = "Whether to open the Beszel hub port in the firewall.";
     };
     hub = {
       enable = mkOption {
         type = bool;
         default = true;
-        description = "Enable beszel hub (web dashboard). Set to false if running hub in Docker.";
+        description = "Whether to run the Beszel hub. Disable this when the hub runs in Docker.";
       };
       host = mkOption {
         type = str;
         default = "127.0.0.1";
-        description = "Host address for the beszel hub web UI.";
+        description = "Address the Beszel hub web interface listens on.";
       };
       port = mkOption {
         type = port;
         default = 8090;
-        description = "Port for the beszel hub web UI.";
+        description = "Port the Beszel hub web interface listens on.";
       };
     };
     agent = {
       enable = mkOption {
         type = bool;
         default = true;
-        description = "Enable beszel agent (data collector). Set to false if running agent in Docker.";
+        description = "Whether to run the Beszel agent. Disable this when the agent runs in Docker.";
       };
       environmentFile = mkOption {
         type = nullOr path;
         default = null;
-        description = "Path to environment file for the beszel agent. Defaults to /etc/beszel/env/agent.env when secrets are enabled.";
+        description = "Environment file of the Beszel agent. Falls back to the secret file when secrets are enabled.";
       };
       smartmon.enable = mkOption {
         type = bool;
         default = true;
-        description = "Enable S.M.A.R.T. disk monitoring in beszel agent.";
+        description = "Whether to enable S.M.A.R.T. disk monitoring in the Beszel agent.";
       };
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra options merged at services.beszel level.";
+      description = "Additional options merged into `services.beszel`.";
     };
   };
 
@@ -69,23 +69,25 @@ in
       allowedTCPPorts = [ cfg.hub.port ];
     };
 
-    services.beszel = {
-      hub = {
-        enable = cfg.hub.enable;
-        inherit (cfg.hub) host port;
-      };
-      agent = {
-        enable = cfg.agent.enable;
-        smartmon.enable = cfg.agent.smartmon.enable;
-        environmentFile =
-          if cfg.agent.environmentFile != null then
-            cfg.agent.environmentFile
-          else if cfg.secrets.enable then
-            envPath
-          else
-            null;
-      };
-    }
-    // cfg.extraOptions;
+    services.beszel = lib.mkMerge [
+      {
+        hub = {
+          enable = cfg.hub.enable;
+          inherit (cfg.hub) host port;
+        };
+        agent = {
+          enable = cfg.agent.enable;
+          smartmon.enable = cfg.agent.smartmon.enable;
+          environmentFile =
+            if cfg.agent.environmentFile != null then
+              cfg.agent.environmentFile
+            else if cfg.secrets.enable then
+              envPath
+            else
+              null;
+        };
+      }
+      cfg.extraOptions
+    ];
   };
 }

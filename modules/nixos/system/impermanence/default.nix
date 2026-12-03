@@ -26,45 +26,47 @@ in
     directories = mkOption {
       type = listOf raw;
       default = [ ];
-      description = "Additional directories to persist across reboots.";
+      description = "Additional directories to persist.";
     };
     files = mkOption {
       type = listOf raw;
       default = [ ];
-      description = "Additional files to persist across reboots.";
+      description = "Additional files to persist.";
     };
     persistencePath = mkOption {
       type = str;
       default = "/persistent";
-      description = "the mount point / prefix for the persistent storage";
+      description = "Mount point of the persistent storage.";
     };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra attributes to merge into the persistence configuration.";
+      description = "Additional options merged into `environment.persistence.<persistencePath>`.";
     };
   };
 
   config = lib.mkIf cfg.enable {
-    # see: https://github.com/nix-community/impermanence?tab=readme-ov-file#system-setup
-    environment.persistence.${cfg.persistencePath} = {
-      enable = true; # NB: Defaults to true, not needed
-      hideMounts = true;
-      directories = [
-        # var
-        "/var/log"
-        "/var/lib"
-        # etc
-        "/etc/NetworkManager/system-connections"
-        "/etc/ssh"
-      ]
-      ++ cfg.directories;
-      files = [
-        "/etc/machine-id"
-      ]
-      ++ cfg.files;
-    }
-    // cfg.extraOptions;
+    # See https://github.com/nix-community/impermanence#system-setup
+    environment.persistence.${cfg.persistencePath} = lib.mkMerge [
+      {
+        enable = true;
+        hideMounts = true;
+        directories = [
+          # var
+          "/var/log"
+          "/var/lib"
+          # etc
+          "/etc/NetworkManager/system-connections"
+          "/etc/ssh"
+        ]
+        ++ cfg.directories;
+        files = [
+          "/etc/machine-id"
+        ]
+        ++ cfg.files;
+      }
+      cfg.extraOptions
+    ];
 
     age.identityPaths = mkDefault (map (x: "${cfg.persistencePath}${x}") identityPaths);
   };

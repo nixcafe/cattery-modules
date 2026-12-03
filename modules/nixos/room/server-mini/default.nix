@@ -11,13 +11,13 @@ let
 in
 {
   options.${namespace}.room.server-mini = {
-    enable = lib.mkEnableOption "room server mini";
+    enable = lib.mkEnableOption "the server-mini room";
     qemu-guest = {
-      enable = lib.mkEnableOption "qemu guest";
+      enable = lib.mkEnableOption "the QEMU guest agent";
     };
     cloud-init = {
-      enable = lib.mkEnableOption "cloud init";
-      network.enable = lib.mkEnableOption "cloud network init";
+      enable = lib.mkEnableOption "cloud-init";
+      network.enable = lib.mkEnableOption "network configuration by cloud-init";
     };
   };
 

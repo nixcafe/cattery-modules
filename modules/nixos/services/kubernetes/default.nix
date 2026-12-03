@@ -32,9 +32,9 @@ in
         "node"
       ];
       description = ''
-        Kubernetes roles for this host. A single-node installation uses both
-        `master` and `node`; a control-plane-only host can use `master`, and
-        a worker can use `node`.
+        Kubernetes roles of this host. A single node cluster uses both
+        `master` and `node`, a control plane host uses `master` and a worker
+        uses `node`.
       '';
     };
     masterAddress = mkOption {
@@ -55,7 +55,7 @@ in
     easyCerts = mkOption {
       type = bool;
       default = true;
-      description = "Automatically generate x509 certificates for the cluster.";
+      description = "Whether to generate the x509 certificates of the cluster automatically.";
     };
     dataDir = mkOption {
       type = path;
@@ -73,30 +73,36 @@ in
         kubectl
         kubernetes-helm
       ];
-      description = "Additional Kubernetes command-line packages installed on the host.";
+      description = "Kubernetes command line tools installed on the host.";
     };
-    openFirewall = mkEnableOption "Kubernetes firewall ports";
+    openFirewall = mkOption {
+      type = bool;
+      default = false;
+      description = "Whether to open the Kubernetes ports in the firewall.";
+    };
     extraOptions = mkOption {
       type = attrs;
       default = { };
-      description = "Extra services.kubernetes NixOS options merged at top level.";
+      description = "Additional options merged into `services.kubernetes`.";
     };
   };
 
   config = mkIf cfg.enable {
-    services.kubernetes = {
-      inherit (cfg)
-        package
-        roles
-        masterAddress
-        apiserverAddress
-        clusterCidr
-        easyCerts
-        dataDir
-        featureGates
-        ;
-    }
-    // cfg.extraOptions;
+    services.kubernetes = lib.mkMerge [
+      {
+        inherit (cfg)
+          package
+          roles
+          masterAddress
+          apiserverAddress
+          clusterCidr
+          easyCerts
+          dataDir
+          featureGates
+          ;
+      }
+      cfg.extraOptions
+    ];
 
     environment.systemPackages = cfg.extraPackages;
 
