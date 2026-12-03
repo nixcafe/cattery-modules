@@ -30,6 +30,16 @@ let
 
   plain = evalDarwin { modules = [ withShell ]; };
 
+  basis = evalDarwin {
+    modules = [ { ${namespace}.room.basis.enable = true; } ];
+  };
+  bs = basis.config;
+
+  desktopBasis = evalDarwin {
+    modules = [ { ${namespace}.room.desktop.basis.enable = true; } ];
+  };
+  desk = desktopBasis.config;
+
   dev = evalDarwin {
     modules = [
       withShell
@@ -203,19 +213,77 @@ mkSuite {
   ];
 
   rooms = [
+    (test "basis has no failing assertions" (assertEq (failedAssertions basis) [ ]))
+    (test "basis enables nix, OpenSSH client and ulimit" (
+      assertEq
+        [
+          bs.${namespace}.nix.enable
+          bs.${namespace}.cli-apps.openssh.enable
+          bs.${namespace}.system.ulimit.enable
+          bs.${namespace}.system.ulimit.openFilesLimit
+        ]
+        [ true true true 4096 ]
+    ))
+    (test "basis raises the open files limit" (
+      assertTrue (lib.hasInfix "ulimit -n 4096" bs.environment.extraInit)
+    ))
+    (test "basis leaves out the desktop modules" (
+      assertEq
+        [
+          bs.${namespace}.room.desktop.basis.enable
+          bs.${namespace}.brew.enable
+          bs.${namespace}.system.sudoTouch.enable
+          bs.${namespace}.system.useful.enable
+          bs.${namespace}.system.fonts.enable
+          bs.homebrew.enable
+          bs.security.pam.services.sudo_local.touchIdAuth
+        ]
+        [
+          false
+          false
+          false
+          false
+          false
+          false
+          false
+        ]
+    ))
+    (test "desktop.basis has no failing assertions" (assertEq (failedAssertions desktopBasis) [ ]))
+    (test "desktop.basis enables basis and the desktop modules" (
+      assertEq
+        [
+          desk.${namespace}.room.basis.enable
+          desk.${namespace}.brew.enable
+          desk.${namespace}.system.sudoTouch.enable
+          desk.${namespace}.system.useful.enable
+          desk.${namespace}.system.fonts.enable
+          desk.homebrew.enable
+          desk.security.pam.services.sudo_local.touchIdAuth
+        ]
+        [
+          true
+          true
+          true
+          true
+          true
+          true
+          true
+        ]
+    ))
     (test "desktop.dev has no failing assertions" (assertEq (failedAssertions dev) [ ]))
     (test "desktop.dev instantiates the darwin system" (
       assertTrue (lib.hasSuffix ".drv" dev.system.drvPath)
     ))
-    (test "desktop.dev enables basis and FIDO2" (
+    (test "desktop.dev enables desktop.basis, basis and FIDO2" (
       assertEq
         [
+          cfg.${namespace}.room.desktop.basis.enable
           cfg.${namespace}.room.basis.enable
           cfg.${namespace}.cli-apps.security.fido2.enable
         ]
-        [ true true ]
+        [ true true true ]
     ))
-    (test "basis enables Homebrew with the requested casks" (
+    (test "desktop.dev enables Homebrew with the requested casks" (
       assertEq
         {
           inherit (cfg.homebrew) enable;
@@ -226,10 +294,10 @@ mkSuite {
           casks = [ "iina" ];
         }
     ))
-    (test "basis enables Touch ID for sudo" (
+    (test "desktop.dev enables Touch ID for sudo" (
       assertTrue cfg.security.pam.services.sudo_local.touchIdAuth
     ))
-    (test "basis raises the open files limit" (
+    (test "desktop.dev raises the open files limit" (
       assertTrue (lib.hasInfix "ulimit -n 4096" cfg.environment.extraInit)
     ))
     (test "enables sshd on request" (assertTrue cfg.services.openssh.enable))
@@ -238,9 +306,10 @@ mkSuite {
     (test "server instantiates the darwin system" (
       assertTrue (lib.hasSuffix ".drv" server.system.drvPath)
     ))
-    (test "server enables nix, sshd, the ulimit and power settings" (
+    (test "server inherits basis and enables sshd and power settings" (
       assertEq
         [
+          srv.${namespace}.room.basis.enable
           srv.${namespace}.nix.enable
           srv.${namespace}.services.openssh.enable
           srv.services.openssh.enable
@@ -248,7 +317,15 @@ mkSuite {
           srv.${namespace}.system.ulimit.enable
           srv.${namespace}.system.power.enable
         ]
-        [ true true true true true true ]
+        [
+          true
+          true
+          true
+          true
+          true
+          true
+          true
+        ]
     ))
     (test "server raises the open files limit" (
       assertTrue (lib.hasInfix "ulimit -n 4096" srv.environment.extraInit)
@@ -256,7 +333,7 @@ mkSuite {
     (test "server leaves out the desktop modules" (
       assertEq
         [
-          srv.${namespace}.room.basis.enable
+          srv.${namespace}.room.desktop.basis.enable
           srv.${namespace}.brew.enable
           srv.${namespace}.system.sudoTouch.enable
           srv.${namespace}.system.useful.enable
@@ -342,8 +419,8 @@ mkSuite {
         text = "";
       }
     ))
-    (test "basis keeps reattach and Apple Watch off" (
-      assertSubset cfg.security.pam.services.sudo_local {
+    (test "desktop.basis keeps reattach and Apple Watch off" (
+      assertSubset desk.security.pam.services.sudo_local {
         touchIdAuth = true;
         reattach = false;
         watchIdAuth = false;

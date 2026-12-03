@@ -16,27 +16,14 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-
     ${namespace} = {
-      brew = mkDefaultEnabled;
-      system = {
-        sudoTouch = mkDefaultEnabled;
-        useful = mkDefaultEnabled;
-
-        # Shared modules
-        fonts = mkDefaultEnabled;
-        ulimit = {
-          enable = mkDefault true;
-          openFilesLimit = 4096;
-        };
-      };
-
       # Shared modules
       nix = mkDefaultEnabled;
-      cli-apps = {
-        openssh = mkDefaultEnabled;
+      cli-apps.openssh = mkDefaultEnabled;
+      system.ulimit = {
+        enable = mkDefault true;
+        openFilesLimit = mkDefault 4096;
       };
     };
-
   };
 }
