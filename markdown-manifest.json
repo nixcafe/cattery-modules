@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "files": {
+    "/contributing.md": "e9950640a79983d441123e0e4af3bf65516c2618f0a094e987a39716d94e3206",
+    "/impermanence.md": "589cbfa3984e6620eb95eb9be5ec6a3c0bb66097044670af1a3ad744f7ef42fa",
+    "/index.md": "9e753fd80fe0e7c7fdbe7f3430a1696563892183dc2552863c35af31dcc52df2",
+    "/llms-full.txt": "c2abf3fb3b14f9807d7a20004fa69ce80cd4f32bae603fde7be4af5b7c737f2f",
+    "/llms.txt": "f227d3516d8f2b1bb071b13c2fe30bde757a97a33d27185d66fb737575c4ca59",
+    "/modules.md": "7de0735756e8bede939de1ab5e989dfd9f5af72a00e316c422f946d7622dc9f9",
+    "/quick-start.md": "04bfa681df3b16b60e5dc27d3ad77630f120867bc11d05cc96f835554ae50790",
+    "/rooms.md": "b43d6829a190328e24b530b7c6423ef2115addc8338dbfcc4953890babddf6de",
+    "/secrets.md": "703853c4ae8c24983182eaabdb7ebcfdfc92a7a94ae77b57b54f3108ce308904"
+  }
+}

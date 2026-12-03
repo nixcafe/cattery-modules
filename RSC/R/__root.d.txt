@@ -1,8 +1,12 @@
-1:I["203ee5a9af74",[],"Head",1]
-2:I["df66df33cf62",[],"Root_client",1]
-3:I["e75b925b07e0",[],"Children",1]
-4:I["deb05070c04b",[],"ScrollRestoration",1]
-5:I["e75b925b07e0",[],"Slot",1]
-:HL["/assets/index-Cnrmg7X3.css","stylesheet"]
-:HL["/assets/vocs-group-icons-e626b74b6d53.css","stylesheet"]
-0:{"root":["$","html",null,{"data-vocs":true,"data-vocs-theme":"dark","lang":"en","style":{"colorScheme":"dark","--vocs-color-accent":"#4fc3f7"},"suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","link",null,{"rel":"stylesheet","href":"/assets/index-Cnrmg7X3.css"}],"$undefined",["$","link",null,{"rel":"stylesheet","href":"/assets/vocs-group-icons-e626b74b6d53.css"}],["$","$L1",null,{}]]}],["$","body",null,{"data-version":"1.0","children":[["$","$L2",null,{"children":["$","$L3",null,{}]}],["$","$L4",null,{}]]}]]}],"ETAG:root":1,"route:/_root.d":["$","$L5",null,{"id":"page:/_root.d"}],"ETAG:route:/_root.d":1,"page:/_root.d":["$","html",null,{"data-vocs":true,"data-vocs-theme":"dark","lang":"en","style":{"colorScheme":"dark","--vocs-color-accent":"#4fc3f7"},"suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","link",null,{"rel":"stylesheet","href":"/assets/index-Cnrmg7X3.css"}],"$undefined",["$","link",null,{"rel":"stylesheet","href":"/assets/vocs-group-icons-e626b74b6d53.css"}],["$","$L1",null,{}]]}],["$","body",null,{"data-version":"1.0","children":[["$","$L2",null,{"children":["$","$L3",null,{}]}],["$","$L4",null,{}]]}]]}],"ETAG:page:/_root.d":1,"ROUTE":["/_root.d",""],"IS_STATIC":true,"HAS404":true,"_buildId":"tVNDrpbf"}
+1:"Children_UNSTABLE"
+2:I["cf187f3afe9a",[],"$1",1]
+3:I["0d525a2203c6",[],"DiagramZoom",1]
+4:I["bda566c84b5f",[],"Head",1]
+5:I["bc9736e794a7",[],"Root_client",1]
+6:"ScrollRestoration"
+7:I["c5d749aee750",[],"$6",1]
+8:I["cf187f3afe9a",[],"Slot_UNSTABLE",1]
+:HL["/assets/index-zINrVp7O.css","style"]
+:HL["/assets/_root-BWK07JmR.css","style"]
+:HL["/assets/vocs-group-icons-8e638849ad5c.css","style"]
+0:{"layout:/":[["$","$L2",null,{}],["$","$L3",null,{}]],"root":[["$undefined"],["$","html",null,{"data-vocs":true,"data-vocs-theme":"dark","lang":"en","style":{"colorScheme":"dark","--vocs-color-accent":"#4fc3f7"},"suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","meta",null,{"charSet":"utf-8"}],["$","meta",null,{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","link",null,{"rel":"stylesheet","href":"/assets/index-zINrVp7O.css"}],["$","link",null,{"rel":"stylesheet","href":"/assets/_root-BWK07JmR.css"}],["$","link",null,{"rel":"stylesheet","href":"/assets/vocs-group-icons-8e638849ad5c.css"}],["$","$L4",null,{"includeJsonLd":false}]]}],["$","body",null,{"data-version":"1.0","children":[["$","$L5",null,{"children":["$","$L2",null,{}]}],["$","$L7",null,{}]]}]]}]],"route:/_root.d":["$","$L8",null,{"id":"layout:/","children":["$","$L8",null,{"id":"page:/_root.d"}]}],"page:/_root.d":[["$undefined"],["$","html",null,{"data-vocs":true,"data-vocs-theme":"dark","lang":"en","style":{"colorScheme":"dark","--vocs-color-accent":"#4fc3f7"},"suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","meta",null,{"charSet":"utf-8"}],["$","meta",null,{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","link",null,{"rel":"stylesheet","href":"/assets/index-zINrVp7O.css"}],["$","link",null,{"rel":"stylesheet","href":"/assets/_root-BWK07JmR.css"}],["$","link",null,{"rel":"stylesheet","href":"/assets/vocs-group-icons-8e638849ad5c.css"}],["$","$L4",null,{"includeJsonLd":false}]]}],["$","body",null,{"data-version":"1.0","children":[["$","$L5",null,{"children":["$","$L2",null,{}]}],["$","$L7",null,{}]]}]]}]],"ROUTE":["/_root.d",""],"HAS404":true,"IS_STATIC":true,"INTENT":null,"_buildId":"gPfxEbd1","_etags":{"layout:/":1,"root":1,"route:/_root.d":1,"page:/_root.d":1}}

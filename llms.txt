@@ -1,11 +1,11 @@
 # cattery
 
-cattery: NixOS, nix-darwin, and home-manager modules organized as room profiles
+NixOS, nix-darwin, and Home Manager modules under one cattery namespace, grouped into rooms
 
-- [cattery](/index): NixOS, nix-darwin, and home-manager modules organized as room profiles
-- [Quick Start](/quick-start): Set up cattery on NixOS, home-manager, nix-darwin, WSL, or Proxmox LXC
-- [Rooms](/rooms): Room profiles and the modules they enable
-- [Modules](/modules): Module reference for cattery
-- [Secrets & agenix](/secrets): Encrypted secret management with agenix
-- [Impermanence](/impermanence): Persist system and home state across reboots
-- [Contributing](/contributing): How to contribute to cattery-modules
+- [cattery](/index.md): NixOS, nix-darwin, and Home Manager modules under one cattery namespace, grouped into rooms
+- [Quick Start](/quick-start.md): Add cattery to NixOS, Home Manager, and nix-darwin hosts, with or without purr
+- [Rooms](/rooms.md): What each NixOS, Home Manager, and nix-darwin room turns on, and how rooms build on each other
+- [Modules](/modules.md): Module categories, shared conventions, containers, and the nix-darwin modules for desktops and Mac minis
+- [Secrets](/secrets.md): agenix secrets with cattery.secrets, secret scopes, per-app secret files, and files linked into /etc
+- [Impermanence](/impermanence.md): Reset the root file system on boot and keep chosen state on a persistent volume, on NixOS and in Home Manager
+- [Contributing](/contributing.md): Module style, option descriptions, tests, and the development tools of cattery-modules

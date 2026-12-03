@@ -1,208 +1,262 @@
 # cattery
 
-cattery: NixOS, nix-darwin, and home-manager modules organized as room profiles
+NixOS, nix-darwin, and Home Manager modules under one cattery namespace, grouped into rooms
 
 <!--
 Sitemap:
-- [cattery](/index): NixOS, nix-darwin, and home-manager modules organized as room profiles
-- [Quick Start](/quick-start): Set up cattery on NixOS, home-manager, nix-darwin, WSL, or Proxmox LXC
-- [Rooms](/rooms): Room profiles and the modules they enable
-- [Modules](/modules): Module reference for cattery
-- [Secrets & agenix](/secrets): Encrypted secret management with agenix
-- [Impermanence](/impermanence): Persist system and home state across reboots
-- [Contributing](/contributing): How to contribute to cattery-modules
+- [cattery](/index.md): NixOS, nix-darwin, and Home Manager modules under one cattery namespace, grouped into rooms
+- [Quick Start](/quick-start.md): Add cattery to NixOS, Home Manager, and nix-darwin hosts, with or without purr
+- [Rooms](/rooms.md): What each NixOS, Home Manager, and nix-darwin room turns on, and how rooms build on each other
+- [Modules](/modules.md): Module categories, shared conventions, containers, and the nix-darwin modules for desktops and Mac minis
+- [Secrets](/secrets.md): agenix secrets with cattery.secrets, secret scopes, per-app secret files, and files linked into /etc
+- [Impermanence](/impermanence.md): Reset the root file system on boot and keep chosen state on a persistent volume, on NixOS and in Home Manager
+- [Contributing](/contributing.md): Module style, option descriptions, tests, and the development tools of cattery-modules
 -->
+
+<!-- Source: / -->
 
 # cattery
 
-cattery is a collection of 262 Nix modules for NixOS, nix-darwin, and home-manager. The modules are grouped into rooms: named sets of modules that enable each other with shared defaults. Enable a room to turn on a group of related features, then override the individual modules you want to change.
+cattery-modules is a flake of reusable modules for NixOS, nix-darwin, and Home Manager.
+Every option lives under `cattery`. NixOS-WSL and Proxmox LXC hosts are supported too.
+
+Modules are grouped into rooms. A room is a module that turns on other modules with
+`lib.mkDefault`, so you get a working desktop, server, or Mac with one line and can still
+change any single module on top of it.
 
 ```nix
-# flake.nix
 {
-  inputs.cattery-modules.url = "https://flakehub.com/f/nixcafe/cattery-modules/*.tar.gz";
+  cattery = {
+    user.name = "alice";
+    room.desktop.dev.enable = true;
 
-  outputs = { nixpkgs, cattery-modules, ... }: {
-    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
-      modules = [ cattery-modules.nixosModules.default ];
-    };
+    # Plain definitions win over room defaults.
+    desktop.niri.enable = true;
+    services.docker.enable = false;
   };
 }
 ```
 
-```nix
-# configuration.nix
-{ config, ... }: {
-  cattery.room.desktop.dev.enable = true;
-}
+## Getting started
+
+The fastest way in is the `nix-config` template. It is a purr flake with NixOS, nix-darwin,
+and Home Manager hosts that already import cattery:
+
+```bash
+nix flake init -t github:nixcafe/develop-templates#nix-config
+git init && git add -A
+nix flake show
 ```
 
-`cattery.room.desktop.dev` enables the desktop chain and a set of developer tools. See [Rooms](/rooms) for the full contents of each room.
+To add cattery to a flake you already have, see [Quick Start](/quick-start).
 
-***
+## Flake outputs
 
-## What is a room?
-
-A room is a module that enables other modules with `lib.mkDefault`. It does not add configuration of its own. Enabling a room also enables the rooms it depends on. This is the NixOS graph:
-
-```
-room.basis
- ├─ room.general                 (basis + boot.efi)
- ├─ room.server-mini             (basis + acme, optional cloud-init and qemu-guest)
- │   └─ room.server              (server-mini)
- │       └─ room.server.nas      (server + optional storage services)
- ├─ room.container               (basis + acme, boot.isContainer)
- └─ room.desktop.basis           (basis + desktop hardware and fonts)
-     └─ room.desktop.general     (desktop.basis + boot.efi)
-         ├─ room.desktop.dev      (desktop.general + dev tools)
-         ├─ room.desktop.game     (desktop.general + steam)
-         └─ room.desktop.wsl      (desktop.basis + wsl)
-```
-
-Home-manager has its own smaller chain and a standalone `room.game`. nix-darwin provides `room.basis` and `room.desktop.dev`.
-
-Because sub-module enables use `lib.mkDefault`, explicit settings take precedence:
-
-```nix
-cattery.room.desktop.dev.enable = true;
-cattery.apps.jetbrains.enable = false; # use neovim instead
-```
-
-***
-
-## What cattery includes
-
-| Feature | Notes |
+| Output | Contents |
 |---|---|
-| **262 modules** | Theming, desktops, gaming, services, CLI tools, development kits, security, and platform integration |
-| **Room profiles** | Preset groups such as `room.desktop.dev` and `room.server` |
-| **agenix secrets** | Encrypted configuration files for services such as nginx, PostgreSQL, Forgejo, WireGuard, and cloudflared |
-| **Impermanence** | Ephemeral root and home with persistent state, including XDG user directories |
-| **Platforms** | NixOS, nix-darwin, home-manager, NixOS-WSL, and Proxmox LXC |
-| **Overrides** | Most modules accept `extraOptions`, and room defaults use `lib.mkDefault` |
+| `nixosModules` | `modules/nixos` and `modules/shared`, one attribute per category |
+| `darwinModules` | `modules/darwin` and `modules/shared`, one attribute per category |
+| `homeModules` | `modules/home`, one attribute per category |
+| `lib.cattery` | `module`, `secrets`, and `utils` helpers |
+| `formatter` | `nixfmt-tree` |
 
-## Module categories
+Each module output has a `default` attribute. It bundles every category together with the
+third-party modules cattery builds on, such as agenix, Home Manager, impermanence,
+catppuccin, and lanzaboote. Import `default` unless you have a reason to pick categories.
 
-| Category | Modules |
-|---|---|
-| **Theming** | Catppuccin for GTK, Qt, Plasma, Hyprland, and SDDM |
-| **Desktop** | Hyprland (charm-cat and caelestia themes), Niri, GNOME, KDE Plasma configuration |
-| **Gaming** | Steam, gale, Heroic, HMCL, AMD GPU |
-| **Security** | agenix, impermanence, lanzaboote, YubiKey, GPG |
-| **Services** | nginx, PostgreSQL, Forgejo, Gitea, Tailscale, Vaultwarden, Docker, Samba, NFS, ZFS tools, Kubernetes, K3s, monitoring |
-| **Dev tools** | VS Code, Cursor, JetBrains, dev-kit (git, nix, rust, go, java, javascript, cpp, lua, wasm, jj, dive), Ollama, Codex |
-| **Shell and CLI** | fish, zsh, nushell, direnv, starship, atuin, yazi, neovim, helix |
-| **Platform** | NixOS-WSL, Proxmox LXC, nix-darwin, Homebrew |
+## Where to go next
 
-## Integration modes
+[Quick Start](/quick-start): Add cattery to NixOS, Home Manager, and nix-darwin, with or without purr.
 
-The flake exports a module set for each platform:
+[Rooms](/rooms): What each room turns on, on every platform, and how rooms build on each other.
 
-```nix
-# NixOS
-imports = [ cattery-modules.nixosModules.default ];
+[Modules](/modules): Module categories, extraOptions, persistence, platform guards, containers, and macOS modules.
 
-# home-manager
-imports = [ cattery-modules.homeModules.default ];
+[Secrets](/secrets): agenix secrets with cattery.secrets, secret scopes, and files linked into /etc.
 
-# nix-darwin
-imports = [ cattery-modules.darwinModules.default ];
-```
+[Impermanence](/impermanence): A root file system that resets on boot, with the state you choose kept on a persistent volume.
 
-## Documentation
+[Contributing](/contributing): Module style, option descriptions, tests, and the dev shell tools.
 
-| Page | Description |
-|---|---|
-| [Quick Start](/quick-start) | Setup for NixOS, home-manager, nix-darwin, WSL, and Proxmox LXC |
-| [Rooms](/rooms) | Room hierarchy and the modules each room enables |
-| [Modules](/modules) | Catalog of modules and their options |
-| [Secrets and agenix](/secrets) | Encrypted secret management |
-| [Impermanence](/impermanence) | Persist system and home state across reboots |
-| [Contributing](/contributing) | Development and contribution guide |
-
-## License
-
-CC0 1.0 Universal
+<!-- Source: /quick-start -->
 
 # Quick Start
 
-## Installation
+cattery is built with [purr](https://purr.nixcafe.org) and works best inside a purr
+flake. It also works with plain `nixosSystem`, `homeManagerConfiguration`, and
+`darwinSystem` calls if you pass the few arguments purr would otherwise provide.
 
-Add cattery as a flake input:
+## Add the input
 
 ```nix
 # flake.nix
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    cattery-modules.url = "https://flakehub.com/f/nixcafe/cattery-modules/*.tar.gz";
+
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    darwin = {
+      url = "github:nix-darwin/nix-darwin";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    cattery-modules = {
+      url = "https://flakehub.com/f/nixcafe/cattery-modules/0.1.*.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+      inputs.darwin.follows = "darwin";
+    };
   };
 }
 ```
 
-## NixOS
+Several modules install unfree packages, such as Visual Studio Code and Zoom. Set
+`nixpkgs.config.allowUnfree = true` (or `nixpkgsConfig.allowUnfree` in purr) unless you
+only use modules without them.
 
-Import the bundled NixOS modules and enable a room:
+## With purr
+
+purr discovers hosts under `systems/` and homes under `homes/`, and it passes each host the
+`purr` metadata that the shared cattery modules read. Add the cattery bundles to
+`extraModules` so every host and home imports them:
 
 ```nix
 # flake.nix
 {
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    cattery-modules.url = "https://flakehub.com/f/nixcafe/cattery-modules/*.tar.gz";
+  inputs.purr.url = "https://flakehub.com/f/nixcafe/purr/0.1.*.tar.gz";
+
+  outputs =
+    inputs:
+    inputs.purr.lib.mkFlake {
+      inherit inputs;
+      src = ./.;
+      nixpkgsConfig.allowUnfree = true;
+      extraModules = {
+        nixos = [ inputs.cattery-modules.nixosModules.default ];
+        darwin = [ inputs.cattery-modules.darwinModules.default ];
+        home = [ inputs.cattery-modules.homeModules.default ];
+      };
+    };
+}
+```
+
+:::code-group
+```nix [systems/x86_64-linux/workstation/default.nix]
+{
+  imports = [ ./hardware.nix ];
+
+  cattery = {
+    user.name = "alice";
+    room.desktop.dev.enable = true;
+    desktop.plasma.enable = true;
   };
 
-  outputs = { nixpkgs, cattery-modules, ... }: {
-    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        cattery-modules.nixosModules.default
-        ./configuration.nix
-      ];
+  system.stateVersion = "25.11";
+}
+```
+
+```nix [homes/x86_64-linux/alice@workstation/default.nix]
+{
+  cattery.room.desktop.dev.enable = true;
+  home.stateVersion = "25.11";
+}
+```
+:::
+
+The home `alice@workstation` is linked into the `workstation` host through Home Manager's
+NixOS module, and it is also built on its own as `homeConfigurations."alice@workstation"`.
+
+```bash
+sudo nixos-rebuild switch --flake .#workstation
+home-manager switch --flake .#alice@workstation
+```
+
+The [`nix-config`](https://templates.nixcafe.org/templates#nix-config) template sets all
+of this up, with example NixOS, NixOS-WSL, and nix-darwin hosts and installer images.
+
+## NixOS without purr
+
+The shared modules read `purr.meta.isLinux`, `purr.meta.isDarwin`, and `purr.meta.host`.
+Pass them through `specialArgs`. The NixOS bundle also forwards some settings into Home
+Manager, so give Home Manager the cattery home modules with `home-manager.sharedModules`:
+
+```nix
+# flake.nix
+{
+  outputs =
+    { nixpkgs, cattery-modules, ... }:
+    {
+      nixosConfigurations.workstation = nixpkgs.lib.nixosSystem {
+        specialArgs.purr.meta = {
+          host = "workstation";
+          isLinux = true;
+          isDarwin = false;
+        };
+        modules = [
+          cattery-modules.nixosModules.default
+          ./configuration.nix
+          {
+            nixpkgs.hostPlatform = "x86_64-linux";
+            nixpkgs.config.allowUnfree = true;
+            home-manager.sharedModules = [ cattery-modules.homeModules.default ];
+          }
+        ];
+      };
     };
-  };
 }
 ```
 
 ```nix
 # configuration.nix
-{ ... }: {
+{
+  imports = [ ./hardware.nix ];
+
+  networking.hostName = "workstation";
+
   cattery = {
-    room.desktop.dev.enable = true;
     user.name = "alice";
+    room.desktop.dev.enable = true;
+    home.extraOptions.home.stateVersion = "25.11";
   };
+
+  system.stateVersion = "25.11";
 }
 ```
 
-Then run `nixos-rebuild switch`.
+## Home Manager
 
-## home-manager
+### Standalone
 
-Standalone home-manager works on Linux and macOS and does not need root access:
+The Home Manager bundle needs no purr arguments. Set the user name, and cattery sets
+`home.username` and `home.homeDirectory` from it:
 
 ```nix
 # flake.nix
 {
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    home-manager.url = "github:nix-community/home-manager";
-    cattery-modules.url = "https://flakehub.com/f/nixcafe/cattery-modules/*.tar.gz";
-  };
-
-  outputs = { nixpkgs, home-manager, cattery-modules, ... }: {
-    homeConfigurations.alice = home-manager.lib.homeManagerConfiguration {
-      pkgs = nixpkgs.legacyPackages.x86_64-linux;
-      modules = [
-        cattery-modules.homeModules.default
-        {
-          cattery = {
-            room.desktop.dev.enable = true;
-            user.name = "alice";
-          };
-        }
-      ];
+  outputs =
+    { nixpkgs, home-manager, cattery-modules, ... }:
+    {
+      homeConfigurations.alice = home-manager.lib.homeManagerConfiguration {
+        pkgs = import nixpkgs {
+          system = "x86_64-linux";
+          config.allowUnfree = true;
+        };
+        modules = [
+          cattery-modules.homeModules.default
+          {
+            cattery = {
+              user.name = "alice";
+              room.desktop.dev.enable = true;
+            };
+            home.stateVersion = "25.11";
+          }
+        ];
+      };
     };
-  };
 }
 ```
 
@@ -210,1109 +264,1002 @@ Standalone home-manager works on Linux and macOS and does not need root access:
 home-manager switch --flake .#alice
 ```
 
-## nix-darwin
+The same configuration works on macOS with `system = "aarch64-darwin"`. Modules that only
+apply to one platform skip themselves on the other.
+
+### From a NixOS or nix-darwin host
+
+Both system bundles include Home Manager's module. `cattery.home.extraOptions` is a Home
+Manager configuration for the primary user, `cattery.user.name`. cattery forwards it to
+`home-manager.users.<name>` and sets `home-manager.useGlobalPkgs` and
+`home-manager.useUserPackages` with `lib.mkDefault true`:
 
 ```nix
-# flake.nix
 {
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    darwin.url = "github:nix-darwin/nix-darwin";
-    cattery-modules.url = "https://flakehub.com/f/nixcafe/cattery-modules/*.tar.gz";
-  };
+  cattery = {
+    user.name = "alice";
+    room.desktop.dev.enable = true;
 
-  outputs = { darwin, cattery-modules, ... }: {
-    darwinConfigurations.macbook = darwin.lib.darwinSystem {
-      system = "aarch64-darwin";
-      modules = [
-        cattery-modules.darwinModules.default
-        {
-          cattery = {
-            room.basis.enable = true;
-            user.name = "alice";
-          };
-        }
-      ];
+    home.extraOptions = {
+      cattery.room.desktop.dev.enable = true;
+      programs.git.lfs.enable = true;
+      home.stateVersion = "25.11";
     };
   };
 }
 ```
 
+`extraOptions` uses `cattery.*` Home Manager options, so the user's Home Manager
+configuration needs the cattery home modules. purr provides them for homes linked through
+`homes/<arch>-<format>/<user>@<host>`. Without purr, add them with
+`home-manager.sharedModules` as shown above.
+
+:::note
+cattery defines `home-manager.users.<cattery.user.name>` on every host that has Home
+Manager, even when `extraOptions` is empty. That Home Manager user needs a
+`home.stateVersion`. Set it in `cattery.home.extraOptions` or in a linked purr home.
+:::
+
+## nix-darwin
+
+### Desktop Mac
+
+```nix
+# flake.nix
+{
+  outputs =
+    { darwin, cattery-modules, ... }:
+    {
+      darwinConfigurations.macbook = darwin.lib.darwinSystem {
+        specialArgs.purr.meta = {
+          host = "macbook";
+          isLinux = false;
+          isDarwin = true;
+        };
+        modules = [
+          cattery-modules.darwinModules.default
+          {
+            nixpkgs.hostPlatform = "aarch64-darwin";
+            home-manager.sharedModules = [ cattery-modules.homeModules.default ];
+
+            cattery = {
+              user.name = "alice";
+              room.desktop.dev.enable = true;
+              home.extraOptions = {
+                cattery.room.desktop.dev.enable = true;
+                home.stateVersion = "25.11";
+              };
+            };
+
+            system.stateVersion = 6;
+          }
+        ];
+      };
+    };
+}
+```
+
 ```bash
-darwin-rebuild switch --flake .#macbook
+sudo darwin-rebuild switch --flake .#macbook
 ```
 
-## NixOS-WSL
+In a purr flake, put the host in `systems/aarch64-darwin/macbook/default.nix` and drop the
+`specialArgs` and `nixpkgs.hostPlatform` lines. Move the Home Manager settings into
+`homes/aarch64-darwin/alice@macbook/default.nix`, where purr links them with the cattery
+home modules, or keep `home-manager.sharedModules`.
+
+`cattery.user` sets `system.primaryUser` to the user name, which nix-darwin needs for
+user-level settings.
+
+`room.desktop.basis` turns on `cattery.brew`. nix-darwin manages Homebrew packages but
+does not install Homebrew itself, so install it once by hand first.
+
+### Headless Mac mini
+
+`room.server` is for a Mac that runs without a screen. It turns on the OpenSSH server and
+`cattery.system.power`, which restarts the machine after a power failure or a freeze and
+keeps it from sleeping. It leaves out Homebrew, Touch ID for sudo, the Finder defaults,
+and the fonts:
 
 ```nix
 {
   cattery = {
+    user.name = "alice";
+    user.authorizedKeys.keys = [ "ssh-ed25519 AAAA... alice@laptop" ];
+    room.server.enable = true;
+    home.extraOptions.home.stateVersion = "25.11";
+  };
+
+  system.stateVersion = 6;
+}
+```
+
+## NixOS-WSL and Proxmox LXC
+
+:::code-group
+```nix [NixOS-WSL]
+{
+  cattery = {
+    user.name = "alice";
+    # Turns on cattery.system.wsl, which sets wsl.defaultUser to the user name.
     room.desktop.wsl.enable = true;
-    user.name = "alice";
   };
 }
 ```
 
-## Proxmox LXC
-
-```nix
+```nix [Proxmox LXC]
 {
   cattery = {
+    user.name = "alice";
     room.container.enable = true;
-    system.proxmox.lxc.manageNetwork = true;
-    user.name = "alice";
+    system.proxmox.lxc.enable = true;
   };
 }
 ```
+:::
 
-## Individual modules
+NixOS-WSL needs a non-root user, because it uses `cattery.user.name` as `wsl.defaultUser`.
 
-If you do not want a room, enable modules directly:
+## Opt-in tools
+
+The Home Manager `room.desktop.dev` leaves out the language toolchains and the JetBrains
+IDEs. Turn them on yourself:
 
 ```nix
 {
   cattery = {
-    desktop.hyprland.enable = true;
-    desktop.addons.catppuccin.enable = true;
-    services.tailscale.enable = true;
-    cli-apps.dev-kit.git.enable = true;
-    cli-apps.dev-kit.rust.enable = true;
-    cli-apps.shell.fish.enable = true;
-    user.name = "alice";
+    room.desktop.dev = {
+      enable = true;
+      # Every cli-apps.dev-kit module: C and C++, dive, Go, Java with Maven and Gradle,
+      # JavaScript, Lua, Rust, and WebAssembly.
+      allDevKit = true;
+    };
+
+    # JetBrains IDEs and Android Studio.
+    apps.jetbrains.enable = true;
   };
 }
 ```
 
-## Customizing rooms
+You can also enable single toolchains, for example `cattery.cli-apps.dev-kit.rust.enable`.
 
-Room sub-module enables use `lib.mkDefault`, so you can turn individual modules off or on:
+## User settings
+
+Several modules read `cattery.user` for their defaults, such as the Git identity, the
+signing key, mail accounts, and the login shell. Set it once on the host and in each home:
+
+```nix
+{ pkgs, ... }:
+{
+  cattery.user = {
+    name = "alice";
+    realName = "Alice Liddell";
+    email.address = "alice@example.org";
+    gpg.signKey = "0x0123456789ABCDEF";
+    authorizedKeys.keys = [ "ssh-ed25519 AAAA... alice@laptop" ];
+    defaultUserShell = pkgs.fish;
+  };
+}
+```
+
+On NixOS and nix-darwin, `cattery.user.home`, `uid`, and `gid` are read-only and come from
+the system user.
+
+## Templates with `beans`
+
+`cattery.nix` is part of `room.basis` on every platform. Besides flakes, automatic garbage
+collection, and store optimisation, it registers the flake registry entry `beans` with
+`nix.registry.beans.to`, pointing at `github:nixcafe/develop-templates`:
+
+```bash
+nix flake init -t beans#rust
+```
+
+The [develop-templates docs](https://templates.nixcafe.org) list every template.
+
+## Next steps
+
+* [Rooms](/rooms) lists what each room turns on.
+* [Modules](/modules) covers the categories and the conventions every module follows.
+* [Secrets](/secrets) sets up agenix secrets.
+
+<!-- Source: /rooms -->
+
+# Rooms
+
+A room is a module under `modules/<platform>/room/` that turns on other modules. It sets
+their `enable` options with `lib.mkDefault` (through `lib.cattery.module.mkDefaultEnabled`)
+and adds little or no configuration of its own.
+
+## How rooms compose
+
+`lib.mkDefault` gives a definition priority 1000. A plain definition has priority 100 and
+wins. So a room only fills in values you have not set:
 
 ```nix
 {
   cattery = {
     room.desktop.dev.enable = true;
 
-    # Override room defaults:
-    cli-apps.dev-kit.javascript.enable = false; # use bun standalone
-    desktop.hyprland.enable = false;
-    desktop.niri.enable = true;
+    # Overrides the room's mkDefault true.
+    services.vscode-server.enable = false;
+
+    # Not part of the room, so it is simply added.
+    desktop.hyprland.enable = true;
   };
 }
 ```
 
-## User information
+Rooms turn on other rooms the same way. Enabling `room.desktop.dev` sets
+`room.desktop.general.enable = mkDefault true`, which sets `room.desktop.basis`, which
+sets `room.basis`. Each arrow in the diagrams below is one of these `mkDefault`
+definitions, so enabling a room turns on everything above it. The diagrams leave out the
+`cattery.room.` prefix, so `desktop.dev` stands for `cattery.room.desktop.dev`.
 
-Several modules read `cattery.user` for defaults, including git identity, email, GPG, and the login shell:
+To drop a whole parent room, override its `enable` option directly. Its members then fall
+back to their own defaults unless another enabled room also sets them.
 
-```nix
-{ pkgs, ... }: {
-  cattery.user = {
-    name = "alice";
-    realName = "Alice";
-    email = {
-      address = "alice@example.com";
-      userName = "alice";
-    };
-    defaultUserShell = pkgs.fish; # also enables the fish module by default
-    gpg.signKey = "ABCD1234";
-  };
-}
+In Home Manager, a few room members only work on Linux or only on macOS. Rooms still turn
+them on everywhere. Those modules check `pkgs.stdenv.hostPlatform` themselves and do
+nothing on the other platform, so one room works on both. The tables mark them.
+
+## NixOS
+
+```mermaid
+---
+config:
+  flowchart:
+    nodeSpacing: 10
+---
+flowchart TD
+  basis["basis"]
+  general["general"]
+  container["container"]
+  mini["server-mini"]
+  server["server"]
+  nas["server.nas"]
+  dbasis["desktop.basis"]
+  dgeneral["desktop.general"]
+  ddev["desktop.dev"]
+  dgame["desktop.game"]
+  dwsl["desktop.wsl"]
+
+  basis --> general
+  basis --> container
+  basis --> mini
+  mini --> server
+  server --> nas
+  basis --> dbasis
+  dbasis --> dgeneral
+  dgeneral --> ddev
+  dgeneral --> dgame
+  dbasis --> dwsl
 ```
 
-`cattery.user.home`, `uid`, and `gid` are read-only values taken from the system user.
-
-## Next steps
-
-* [Rooms](/rooms): see what each room enables
-* [Modules](/modules): browse the module catalog
-* [Secrets and agenix](/secrets): set up encrypted secrets
-
-# Rooms
-
-A room is a module that enables other modules with `lib.mkDefault`. Enabling one room enables its dependencies, so a single option can turn on a set of related features. All sub-module enables use `lib.mkDefault`, so explicit settings take precedence.
-
-The NixOS room graph:
-
-```
-room.basis
- ├─ room.general                 (basis + boot.efi)
- ├─ room.server-mini             (basis + acme, optional cloud-init and qemu-guest)
- │   └─ room.server              (server-mini)
- │       └─ room.server.nas      (server + optional storage services)
- ├─ room.container               (basis + acme, boot.isContainer)
- └─ room.desktop.basis           (basis + desktop hardware and fonts)
-     └─ room.desktop.general     (desktop.basis + boot.efi)
-         ├─ room.desktop.dev      (desktop.general + dev tools)
-         ├─ room.desktop.game     (desktop.general + steam)
-         └─ room.desktop.wsl      (desktop.basis + wsl)
-```
-
-Home-manager has a separate chain and a standalone `room.game`. nix-darwin provides `room.basis` and `room.desktop.dev`.
-
-## How rooms work
-
-Rooms exist in the NixOS, home-manager, and nix-darwin module sets. The NixOS set has the largest graph. The home-manager set has its own chain, and the darwin set has only two rooms. Enabling `desktop.dev` in the NixOS set enables `desktop.general`, then `desktop.basis`, then `basis`.
-
-To override a room, set the individual module option. The room default loses because `lib.mkDefault` has a lower priority than a normal assignment:
-
-```nix
-cattery.room.desktop.dev.enable = true;
-cattery.apps.jetbrains.enable = false;
-```
-
-## NixOS rooms
-
-### room.basis
-
-The base system. It enables `cli-apps.mtr`, `cli-apps.nix.nix-ld`, `services.cron`, `services.openssh`, `system.locale`, `system.network`, `system.time`, and `system.ulimit`. It also enables `nix` and `cli-apps.openssh`, and sets `system.boot.kernel.useLatest` to `true`.
-
-```nix
-cattery.room.basis.enable = true;
-```
-
-### room.general
-
-`room.basis` plus `system.boot.efi`.
-
-```nix
-cattery.room.general.enable = true;
-```
-
-### room.server-mini
-
-`room.basis` plus `services.acme`. It also exposes `qemu-guest.enable` and `cloud-init.enable`. Both are off by default.
-
-```nix
-cattery.room.server-mini.enable = true;
-cattery.room.server-mini.qemu-guest.enable = true;
-cattery.room.server-mini.cloud-init.enable = true;
-```
-
-### room.server
-
-`room.basis` plus `room.server-mini`. The `qemu-guest` and `cloud-init` options are passed through to `server-mini`.
-
-```nix
-cattery.room.server = {
-  enable = true;
-  qemu-guest.enable = true;
-  cloud-init.enable = true;
-};
-```
-
-### room.server.nas
-
-`room.server` plus a set of storage and monitoring services. `samba`, `avahi`, `samba-wsdd`, `sanoid`, `syncoid`, `beszel`, `nfs`, and `target` are enabled by default. `netdata` and `zfs` are available but off by default. `zfs` requires `networking.hostId`.
-
-```nix
-cattery.room.server.nas = {
-  enable = true;
-  zfs.enable = true;
-  netdata.enable = false;
-};
-```
-
-### room.container
-
-`room.basis` plus `services.acme`. It sets `boot.isContainer = true` and disables `wpa_supplicant`, which cannot start in a container without `/dev/rfkill`.
-
-```nix
-cattery.room.container.enable = true;
-```
-
-### room.desktop.basis
-
-`room.basis` plus `system.automount`, `system.fcitx5`, `system.network.wireless`, `system.peripherals`, `desktop.addons.chromium-support`, `cli-apps.security.fido2`, and `system.fonts`.
-
-```nix
-cattery.room.desktop.basis.enable = true;
-```
-
-### room.desktop.general
-
-`room.desktop.basis` plus `system.boot.efi`.
-
-```nix
-cattery.room.desktop.general.enable = true;
-```
-
-### room.desktop.dev
-
-`room.desktop.general` plus `apps.yubikey`, `services.docker`, `services.vscode-server`, and `system.boot.binfmt`. It also sets `security.sudo.wheelNeedsPassword = false`.
-
-```nix
-cattery.room.desktop.dev.enable = true;
-```
-
-### room.desktop.game
-
-`room.desktop.general` plus `apps.game.steam`. It also sets `security.sudo.wheelNeedsPassword = false`.
-
-```nix
-cattery.room.desktop.game.enable = true;
-```
-
-### room.desktop.wsl
-
-`room.desktop.basis` plus `system.wsl`. It also sets `security.sudo.wheelNeedsPassword = false`.
-
-```nix
-cattery.room.desktop.wsl.enable = true;
-```
-
-## Home-manager rooms
-
-### room.basis
-
-Enables `cli-apps.dev-kit.git`, `cli-apps.dev-kit.nix`, `cli-apps.tool.gh`, `cli-apps.nix.home-manager`, and `cli-apps.nix.nix-index`.
-
-```nix
-cattery.room.basis.enable = true;
-```
-
-### room.general
-
-`room.basis` plus shell and CLI tools: `cli-apps.shell.atuin`, `direnv`, `starship`, and `powershell` (Darwin). It also enables `cli-apps.tool.http-utils`, `monitoring`, `network`, `compressor`, `tldr`, and `misc`, sets `cli-apps.tool.useful` with `commonAliases`, and enables `cli-apps.file-manager.yazi`, `cli-apps.disk`, and `cli-apps.misc`.
-
-```nix
-cattery.room.general.enable = true;
-```
-
-### room.game
-
-Standalone room based on `room.basis`. It enables `apps.vscode`, `apps.zed-editor`, `apps.instant-messengers`, `cli-apps.video.visual`, and `cli-apps.video.youtube`. On Linux it also enables `apps.game`; on Darwin it enables `apps.iina`.
-
-```nix
-cattery.room.game.enable = true;
-```
-
-### room.server-mini
-
-`room.basis` plus `cli-apps.shell.starship`. It sets `system.impermanence.xdg.userDirs.enable` to `false` by default.
-
-```nix
-cattery.room.server-mini.enable = true;
-```
-
-### room.server
-
-`room.general` plus `room.server-mini` plus `cli-apps.tool.acme-sh`.
-
-```nix
-cattery.room.server.enable = true;
-```
-
-### room.container
-
-`room.basis` plus `cli-apps.shell.starship` and `cli-apps.tool.acme-sh`.
-
-```nix
-cattery.room.container.enable = true;
-```
-
-### room.desktop.basis
-
-`room.general` plus `apps.graphics`, `apps.useful`, and `desktop.xdg`.
-
-```nix
-cattery.room.desktop.basis.enable = true;
-```
-
-### room.desktop.general
-
-`room.desktop.basis` plus `apps.wezterm`, `apps.vscode`, and `apps.zed-editor` (with `defaultEditor` enabled). On Linux it also enables `apps.browser`.
-
-```nix
-cattery.room.desktop.general.enable = true;
-```
-
-### room.desktop.dev
-
-`room.desktop.general` plus `apps.instant-messengers`, `apps.jetbrains`, `apps.code-cursor`, `cli-apps.database.sqlite`, `cli-apps.operations.cloud`, `cli-apps.operations.kubernetes`, `cli-apps.security.gnupg`, and `cli-apps.tool.ollama`. It also enables `cli-apps.video.visual` and `cli-apps.video.youtube`.
-
-On Linux it enables `apps.thunderbird`, `apps.science`, `apps.video`, `cli-apps.cloudflared`, and `cli-apps.warp`. On Darwin it enables `apps.iina` and `cli-apps.android`.
-
-The `allDevKit` option enables `cli-apps.dev-kit.cpp`, `dive`, `go`, `java` (with Maven and Gradle), `javascript`, `lua`, `rust`, and `wasm`.
-
-```nix
-cattery.room.desktop.dev = {
-  enable = true;
-  allDevKit = true;
-};
-```
-
-### room.desktop.game
-
-`room.desktop.general` plus `apps.instant-messengers`. On Linux it also enables `apps.game`.
-
-```nix
-cattery.room.desktop.game.enable = true;
-```
-
-### room.desktop.wsl
-
-`room.desktop.basis` only.
-
-```nix
-cattery.room.desktop.wsl.enable = true;
-```
-
-### room.server.nas
-
-`room.server` plus `cli-apps.tool.useful` and `cli-apps.disk`.
-
-```nix
-cattery.room.server.nas.enable = true;
-```
-
-## nix-darwin rooms
-
-### room.basis
-
-Enables `brew`, `system.sudoTouch`, `system.useful`, `nix`, `cli-apps.openssh`, `system.fonts`, and `system.ulimit` with `openFilesLimit = 4096`.
-
-```nix
-cattery.room.basis.enable = true;
-```
-
-### room.desktop.dev
-
-`room.basis` plus `cli-apps.security.fido2`.
-
-```nix
-cattery.room.desktop.dev.enable = true;
-```
-
-## Customizing rooms
-
-All rooms use `lib.mkDefault` for sub-module enables, so explicit configuration wins:
-
-```nix
-cattery.room.desktop.dev.enable = true;
-
-cattery.desktop.hyprland.enable = false;
-cattery.desktop.niri.enable = true;          # use niri
-cattery.apps.jetbrains.enable = false;        # use neovim
-cattery.cli-apps.shell.fish.enable = false;
-cattery.cli-apps.shell.zsh.enable = true;
-```
-
-The login shell modules also read `cattery.user.defaultUserShell`. Setting that to `pkgs.fish`, `pkgs.zsh`, or `pkgs.nushell` enables the matching module by default.
-
-## Composing multiple rooms
-
-Rooms can be enabled together. Shared dependencies are enabled once, and each room adds its own modules:
-
-```nix
-cattery = {
-  room.desktop.dev.enable = true;
-  room.desktop.game.enable = true;
-};
-```
-
-## Rooms compared with individual modules
-
-| Approach | Use when |
+| Room | Turns on |
 |---|---|
-| Room | You want a working set of related modules with defaults to override |
-| Individual modules | You want to choose every module yourself |
+| `room.basis` | `nix`, `services.openssh`, `services.cron`, `cli-apps.openssh` (client), `cli-apps.mtr`, `cli-apps.nix.nix-ld`, `system.locale`, `system.time`, `system.network` (NetworkManager), `system.ulimit`, and `system.boot.kernel.useLatest` |
+| `room.general` | `room.basis` and `system.boot.efi` (systemd-boot) |
+| `room.container` | `room.basis` and `services.acme`. Sets `boot.isContainer = true` and stops `wpa_supplicant`, which cannot start without `/dev/rfkill` |
+| `room.server-mini` | `room.basis` and `services.acme`. Its `cloud-init` and `qemu-guest` options turn on the matching services |
+| `room.server` | `room.basis` and `room.server-mini`, passing its own `cloud-init` and `qemu-guest` options through |
+| `room.server.nas` | `room.server` and the storage services below. Also sets passwordless `sudo` for `wheel` |
+| `room.desktop.basis` | `room.basis`, `system.automount`, `system.fcitx5`, `system.network.wireless` (iwd), `system.peripherals` (printing, sound, Bluetooth), `system.fonts`, `desktop.addons.chromium-support`, and `cli-apps.security.fido2` |
+| `room.desktop.general` | `room.desktop.basis` and `system.boot.efi` |
+| `room.desktop.dev` | `room.desktop.general`, `apps.yubikey`, `services.docker`, `services.vscode-server`, and `system.boot.binfmt` (aarch64-linux emulation). Sets passwordless `sudo` for `wheel` |
+| `room.desktop.game` | `room.desktop.general` and `apps.game.steam`. Sets passwordless `sudo` for `wheel` |
+| `room.desktop.wsl` | `room.desktop.basis` and `system.wsl`. Sets passwordless `sudo` for `wheel` |
 
-You can start with a room and then disable or add individual modules.
+No NixOS room picks a desktop environment. Turn on one of `desktop.plasma`,
+`desktop.gnome`, `desktop.hyprland`, or `desktop.niri` next to a desktop room.
+
+### NAS services
+
+Each service of `room.server.nas` has a switch under `cattery.room.server.nas.<name>.enable`.
+Services that listen on the network also get `openFirewall = mkDefault true`.
+
+| Switch | Default | Turns on |
+|---|---|---|
+| `samba` | `true` | `services.samba` |
+| `samba-wsdd` | `true` | `services.samba-wsdd`, WS-Discovery for Windows clients |
+| `avahi` | `true` | `services.avahi` (mDNS) |
+| `nfs` | `true` | `services.nfs` |
+| `target` | `true` | `services.target` (LIO iSCSI target) |
+| `sanoid` | `true` | `services.sanoid` (ZFS snapshots) |
+| `syncoid` | `true` | `services.syncoid` (ZFS replication) |
+| `beszel` | `true` | `services.beszel`. `beszel.hub.enable` and `beszel.agent.enable` pick the parts to run |
+| `zfs` | `false` | `system.fileSystems.zfs`. Needs `networking.hostId` |
+| `netdata` | `false` | `services.netdata`. Heavy, and overlaps with Beszel |
+
+```nix
+{
+  networking.hostId = "8425e349";
+
+  cattery.room.server.nas = {
+    enable = true;
+    zfs.enable = true;
+    target.enable = false;
+  };
+}
+```
+
+## Home Manager
+
+Home Manager rooms use the same names as the NixOS ones and add `room.game`. Here
+`room.server` combines `room.general` and `room.server-mini`, and the desktop rooms start
+from `room.general` instead of `room.basis`.
+
+```mermaid
+---
+config:
+  flowchart:
+    nodeSpacing: 10
+---
+flowchart TD
+  basis["basis"]
+  general["general"]
+  container["container"]
+  mini["server-mini"]
+  game["game"]
+  server["server"]
+  nas["server.nas"]
+  dbasis["desktop.basis"]
+  dgeneral["desktop.general"]
+  ddev["desktop.dev"]
+  dgame["desktop.game"]
+  dwsl["desktop.wsl"]
+
+  basis --> general
+  basis --> container
+  basis --> mini
+  basis --> game
+  general --> server
+  mini --> server
+  server --> nas
+  general --> dbasis
+  dbasis --> dgeneral
+  dgeneral --> ddev
+  dgeneral --> dgame
+  dbasis --> dwsl
+```
+
+| Room | Turns on |
+|---|---|
+| `room.basis` | `cli-apps.dev-kit.git`, `cli-apps.dev-kit.nix`, `cli-apps.tool.gh`, `cli-apps.nix.home-manager`, and `cli-apps.nix.nix-index` |
+| `room.general` | `room.basis`, the shell tools `atuin`, `direnv`, `starship`, and `powershell` (macOS), the `cli-apps.tool` modules `http-utils`, `monitoring`, `network`, `compressor`, `useful` (with `commonAliases`), `tldr`, and `misc`, plus `cli-apps.file-manager.yazi`, `cli-apps.disk` (Linux), and `cli-apps.misc` (Linux) |
+| `room.container` | `room.basis`, `cli-apps.shell.starship`, and `cli-apps.tool.acme-sh` |
+| `room.server-mini` | `room.basis` and `cli-apps.shell.starship`. Stops persisting the XDG user directories with impermanence |
+| `room.server` | `room.general`, `room.server-mini`, and `cli-apps.tool.acme-sh` |
+| `room.server.nas` | `room.server`, `cli-apps.tool.useful`, and `cli-apps.disk` |
+| `room.game` | `room.basis`, `apps.vscode`, `apps.zed-editor`, `apps.instant-messengers`, `apps.game` (Linux), `apps.iina` (macOS), `cli-apps.video.visual`, and `cli-apps.video.youtube` |
+| `room.desktop.basis` | `room.general`, `apps.graphics` (Linux), `apps.useful` (Linux), and `desktop.xdg`. Adds `wl-clipboard` to `home.packages` on Linux |
+| `room.desktop.general` | `room.desktop.basis`, `apps.wezterm`, `apps.vscode`, `apps.zed-editor` as the default editor, and `apps.browser` (Linux) |
+| `room.desktop.dev` | `room.desktop.general` and the developer tools below |
+| `room.desktop.game` | `room.desktop.general`, `apps.instant-messengers`, and `apps.game` (Linux) |
+| `room.desktop.wsl` | `room.desktop.basis` |
+
+### `room.desktop.dev` in Home Manager
+
+| Area | Modules |
+|---|---|
+| Editors and apps | `apps.code-cursor`, `apps.antigravity-hub`, `apps.antigravity-ide`, `apps.opencode-desktop`, `apps.instant-messengers`, `apps.thunderbird` (Linux), `apps.science` (Linux), `apps.video` (Linux), `apps.iina` (macOS) |
+| AI coding tools | `cli-apps.tool.antigravity-cli`, `cursor-cli`, `github-copilot-cli`, `goose`, `kimi-code`, `ollama`, and `qwen-code` |
+| Cloud and operations | `cli-apps.operations.cloud` with every provider (Azure, DigitalOcean, GCP, Hetzner, IBM, Linode, OpenStack, Oracle, Vultr), `cli-apps.operations.kubernetes`, `cli-apps.cloudflared`, `cli-apps.warp` (Linux) |
+| Other tools | `cli-apps.database.sqlite`, `cli-apps.security.gnupg`, `cli-apps.android` (macOS), `cli-apps.video.visual`, `cli-apps.video.youtube` |
+
+Two parts are opt-in:
+
+* `cattery.room.desktop.dev.allDevKit = true` turns on every `cli-apps.dev-kit` module:
+  `cpp`, `dive`, `go`, `java` (with `maven` and `gradle`), `javascript`, `lua`, `rust`,
+  and `wasm`. It defaults to `false`.
+* `cattery.apps.jetbrains.enable = true` installs the JetBrains IDEs and Android Studio.
+  No room turns it on.
+
+`cli-apps.tool.claude-code`, `codex`, `opencode`, and `pi` are not part of any room
+either. Enable the ones you use.
+
+## nix-darwin
+
+The nix-darwin rooms split at `room.basis`. A desktop Mac goes through
+`room.desktop.basis`. A headless Mac, such as a Mac mini in a closet, uses `room.server`
+and never gets the desktop parts.
+
+```mermaid
+---
+config:
+  flowchart:
+    nodeSpacing: 10
+---
+flowchart TD
+  basis["basis"]
+  server["server"]
+  dbasis["desktop.basis"]
+  ddev["desktop.dev"]
+
+  basis --> server
+  basis --> dbasis
+  dbasis --> ddev
+```
+
+| Room | Turns on |
+|---|---|
+| `room.basis` | `nix`, `cli-apps.openssh` (client), and `system.ulimit` with an open files limit of 4096 |
+| `room.server` | `room.basis`, `services.openssh` (the server), and `system.power` with `restartAfterPowerFailure`, `restartAfterFreeze`, and `sleep.computer` and `sleep.harddisk` set to `"never"` |
+| `room.desktop.basis` | `room.basis`, `brew` (Homebrew), `system.sudoTouch` (Touch ID for `sudo`), `system.useful` (Finder and other macOS defaults), and `system.fonts` |
+| `room.desktop.dev` | `room.desktop.basis` and `cli-apps.security.fido2` |
+
+All values are `mkDefault`, so a Mac mini that should still sleep its display can set
+`cattery.system.power.sleep.display = 10` next to `room.server`. See
+[Modules](/modules#nix-darwin-and-mac-mini) for the `power`, `sudo-touch`, and `brew`
+options.
+
+<!-- Source: /modules -->
 
 # Modules
 
-cattery defines 262 module files under the `cattery` namespace. The count includes room profiles and `secrets` companion modules. Enable modules individually or use a room. The tables below list the modules and their main options. See the module source for the full option set.
+Every cattery module declares its options under `cattery.<category>.<path>` and is off
+until something enables it, either you or a [room](/rooms). The option path follows the
+directory: `modules/nixos/services/nginx/default.nix` declares `cattery.services.nginx`.
 
-## Theming
+## Exports
 
-### cattery.desktop.addons.catppuccin
+The module outputs are flat. purr exports one attribute per top-level directory of a
+module tree, so `nixosModules.services` holds every NixOS service module and there is no
+`nixosModules.services.nginx`.
 
-Catppuccin theming for the desktop environment. The module exists in the NixOS and home-manager sets.
+| Output | Source directories | Categories |
+|---|---|---|
+| `nixosModules` | `modules/nixos`, `modules/shared` | `apps`, `cli-apps`, `containers`, `desktop`, `home`, `nix`, `room`, `secrets`, `security`, `services`, `system`, `user` |
+| `darwinModules` | `modules/darwin`, `modules/shared` | `apps`, `brew`, `cli-apps`, `home`, `nix`, `room`, `secrets`, `services`, `system`, `user` |
+| `homeModules` | `modules/home` | `apps`, `cli-apps`, `desktop`, `room`, `secrets`, `services`, `system`, `user` |
+
+The three outputs share their category names. `home` and `nix` come from
+`modules/shared`, `containers` and `security` exist only on NixOS, and `brew` only on
+nix-darwin. Each output also has `default`, which imports every category plus the
+third-party modules from `extraModules` in cattery's `flake.nix`.
+
+Exported modules have stable keys, so you can remove a whole category from the bundle:
 
 ```nix
-cattery.desktop.addons.catppuccin.enable = true;
+{ inputs, ... }:
+{
+  imports = [ inputs.cattery-modules.nixosModules.default ];
+  disabledModules = [ inputs.cattery-modules.nixosModules.containers ];
+}
 ```
+
+## Conventions
+
+### Plain definitions win
+
+Rooms set `enable` with `lib.mkDefault`. Any value you set yourself takes precedence, so
+you can turn a room member off or swap it for another module:
+
+```nix
+{
+  cattery = {
+    room.desktop.dev.enable = true;
+    apps.zed-editor.enable = false;
+    cli-apps.editor.helix.enable = true;
+  };
+}
+```
+
+### `extraOptions`
+
+Modules that wrap an upstream program or service have an `extraOptions` option. It is
+merged into the upstream option with `lib.mkMerge`, so it takes anything the upstream
+module takes, including `lib.mkForce` and `lib.mkIf`:
+
+```nix
+{
+  # Merged into programs.git.
+  cattery.cli-apps.dev-kit.git.extraOptions = {
+    lfs.enable = true;
+    maintenance.enable = true;
+  };
+
+  # Merged into services.openssh.
+  cattery.services.openssh.extraOptions = {
+    settings.PasswordAuthentication = false;
+  };
+}
+```
+
+Each `extraOptions` description names the option it merges into, for example
+"Additional options merged into `services.openssh`."
+
+### `persistence`
+
+Modules that keep state have a `persistence` option that defaults to `true`. When
+[impermanence](/impermanence) is enabled, the module adds its state paths to
+`cattery.system.impermanence`. Set it to `false` to let that state reset on boot:
+
+```nix
+{
+  cattery.cli-apps.shell.atuin = {
+    enable = true;
+    persistence = false;
+  };
+}
+```
+
+### Platform guards
+
+`homeModules.default` works on Linux and macOS. A Home Manager module that only makes
+sense on one platform still declares its options everywhere and guards its `config`:
+
+```nix
+# modules/home/apps/iina/default.nix
+{ config, pkgs, lib, namespace, ... }:
+let
+  inherit (pkgs.stdenv.hostPlatform) isDarwin;
+  cfg = config.${namespace}.apps.iina;
+in
+{
+  options.${namespace}.apps.iina = {
+    enable = lib.mkEnableOption "the IINA media player";
+  };
+
+  config = lib.mkIf (cfg.enable && isDarwin) {
+    home.packages = [ pkgs.iina ];
+  };
+}
+```
+
+Setting a Darwin-only option on Linux is therefore harmless, which is what lets rooms
+list both kinds of members. The modules shared by NixOS and nix-darwin read
+`purr.meta.isLinux` and `purr.meta.isDarwin` instead.
+
+## Shared modules
+
+`modules/shared` is imported by both NixOS and nix-darwin.
+
+| Option | What it does |
+|---|---|
+| `cattery.user` | The primary user: `name`, `realName`, `email`, `gpg`, `authorizedKeys`, `defaultUserShell`, and `useSecretPasswordFile`. Creates the user on both platforms and sets `system.primaryUser` on macOS |
+| `cattery.home.extraOptions` | Home Manager configuration forwarded to `home-manager.users.<cattery.user.name>` with `mkAliasDefinitions`. Hosts without Home Manager still evaluate |
+| `cattery.nix` | Flakes, automatic garbage collection, store optimisation, and the `beans` registry entry (`nix.registry.beans.to`) for [develop-templates](https://templates.nixcafe.org) |
+| `cattery.secrets` | agenix secrets. See [Secrets](/secrets) |
+| `cattery.system.fonts`, `cattery.system.ulimit` | Default fonts and the open files limit |
+| `cattery.cli-apps.openssh` | The OpenSSH client |
+| `cattery.cli-apps.security` | `fido2`, `gnupg` (the agent), and `yubihsm` |
+| `cattery.cli-apps.shell` | `fish` and `zsh` as login shells |
+| `cattery.services.wg-quick` | WireGuard interfaces from config files in `/etc/wireguard` |
+| `cattery.services.sing-box` | sing-box, configured through `settings` or a secret config file |
+| `cattery.apps.winbox` | WinBox for MikroTik routers |
+
+## NixOS modules
+
+| Category | Modules |
+|---|---|
+| `apps` | `game.steam`, `game.gale`, `vmware`, `yubikey` |
+| `cli-apps` | `mtr`, `nix.nix-ld`, `ssh` (global known hosts) |
+| `containers` | NixOS containers, see [below](/modules#containers) |
+| `desktop` | `plasma`, `gnome`, `hyprland` with the `caelestia` and `charm-cat` themes, `niri`, `lightdm`, and `addons.catppuccin`, `addons.chromium-support`, `addons.xdg-portal` |
+| `security` | `security.pam`, assigned to the NixOS `security.pam` options |
+| `services`: network | `openssh`, `tailscale`, `cloudflared`, `adguardhome`, `smartdns`, `avahi`, `nginx`, `acme` |
+| `services`: storage | `samba`, `samba-wsdd`, `nfs`, `target`, `sanoid`, `syncoid` |
+| `services`: apps | `forgejo`, `forgejo-runner`, `gitea`, `gitea-actions-runner`, `vaultwarden`, `postgresql`, `hydra`, `hydra-builder` |
+| `services`: containers and VMs | `docker`, `containerd`, `k3s`, `kubernetes`, `firecracker`, `flintlock`, `qemu-guest`, `cloud-init` |
+| `services`: other | `beszel`, `netdata`, `cron`, `getty`, `vscode-server` |
+| `system`: boot | `boot.efi`, `boot.grub`, `boot.lanzaboote` (Secure Boot), `boot.kernel`, `boot.binfmt` |
+| `system`: file systems | `fileSystems.zfs`, `fileSystems.nfs`, `fileSystems.samba`, `fileSystems.webdav`, `fileSystems.btrfs.impermanence` |
+| `system`: other | `network` (with `wireless`, `bridges`, `nat`), `impermanence`, `locale`, `time`, `fcitx5`, `peripherals`, `automount`, `gpu.amd`, `wsl`, `proxmox.lxc` |
+
+## Home Manager modules
+
+| Category | Modules |
+|---|---|
+| `apps` | Editors (`vscode`, `zed-editor`, `code-cursor`, `antigravity-ide`, `jetbrains`), terminals (`wezterm`, `ghostty`, `foot`), and desktop apps such as `browser`, `instant-messengers`, `thunderbird`, `slack`, `zoom-us`, `graphics`, `video`, `iina`, `game`, `hmcl`, `remote`, `safety` |
+| `cli-apps.dev-kit` | `git`, `jujutsu`, `nix`, `cpp`, `go`, `java`, `javascript`, `lua`, `rust`, `wasm`, `dive` |
+| `cli-apps.shell` | `fish`, `zsh`, `nushell`, `powershell`, `starship`, `atuin`, `direnv` |
+| `cli-apps.editor` | `helix`, `neovim`, `vim` |
+| `cli-apps.tool` | Everyday tools (`useful`, `http-utils`, `network`, `monitoring`, `compressor`, `tldr`), AI coding tools (`claude-code`, `codex`, `opencode`, `pi`, `goose`, `kimi-code`, `qwen-code`, `cursor-cli`, `github-copilot-cli`, `antigravity-cli`, `ollama`), and others such as `gh`, `tea`, `acme-sh`, `installer`, `ventoy` |
+| `cli-apps.operations` | `cloud` with one module per provider, `kubernetes`, `serverless` |
+| `cli-apps`: other | `ssh`, `security.gnupg`, `security.yubihsm`, `nix.home-manager`, `nix.nix-index`, `file-manager.yazi`, `database.sqlite`, `video.visual`, `video.youtube`, `cloudflared`, `warp`, `android`, `disk`, `misc` |
+| `desktop` | `hyprland` with its addons and the `caelestia` and `charm-cat` themes, `niri`, `plasma`, `xdg`, `addons.catppuccin` |
+| `services` | `gpg-agent`, `awww` (wallpaper daemon) |
+| `system` | `fonts`, `impermanence` |
+| `user`, `secrets` | The Home Manager side of `cattery.user` and `cattery.secrets` |
+
+## Containers
+
+`cattery.containers.<name>` declares a NixOS container managed with `machinectl`:
+
+```nix
+{
+  cattery.containers.web = {
+    networkMode = "none";
+    forwardPorts = [
+      {
+        protocol = "tcp";
+        hostPort = 8080;
+        containerPort = 80;
+      }
+    ];
+    # system.stateVersion defaults to the host value.
+    config.cattery.services.nginx.enable = true;
+  };
+}
+```
+
+* `hostModules.enable` defaults to `true`. The container then imports
+  `hostModules.modules`, which defaults to `[ inputs.cattery-modules.nixosModules.default ]`,
+  and lists `nixosModules.containers` in its `disabledModules`, so containers cannot nest.
+  Set `hostModules.enable = false` for a container without cattery.
+* `networkMode` is `none` (a private veth pair with generated addresses), `bridge` (needs
+  `hostBridge`), or `host` (the host network namespace).
+* `hostModules.autoLoader` turns on services inside the container when the container's
+  name matches one: `postgresql`, `vaultwarden`, `nginx`, and `acme` from NixOS, and
+  `wg-quick`, `sing-box`, and `openssh` from the shared modules. A container named
+  `postgresql` runs `cattery.services.postgresql`. Set `bindSecretsEtc = true` to bind
+  mount those services' decrypted `/etc` secret files into the container.
+* `modules`, `specialArgs`, `bindMounts`, `dns`, and `extraOptions` (merged into
+  `containers.<name>`) cover the rest.
+
+## nix-darwin and Mac mini
+
+### `cattery.system.power`
+
+Wraps the nix-darwin `power` options. Each value defaults to `null`, which leaves the
+macOS setting unchanged, and only set values are passed on. `room.server` uses it to keep
+a headless Mac running:
+
+```nix
+{
+  cattery.system.power = {
+    enable = true;
+    restartAfterPowerFailure = true;
+    restartAfterFreeze = true;
+    sleep = {
+      computer = "never";
+      harddisk = "never";
+      display = 10;
+      allowSleepByPowerButton = false;
+    };
+  };
+}
+```
+
+The `sleep` values take minutes or `"never"`. `extraOptions` is merged into `power`.
+
+### `cattery.system.sudoTouch`
+
+Touch ID for `sudo` through `security.pam.services.sudo_local`. Every value is set with
+`mkDefault`, so direct `sudo_local` settings still win.
+
+| Option | Default | Effect |
+|---|---|---|
+| `enable` | `false` | Sets `touchIdAuth` |
+| `reattach` | `false` | Reattaches `sudo` to the user session so Touch ID works inside tmux and screen |
+| `watchIdAuth` | `false` | Lets an Apple Watch approve `sudo` |
+
+### `cattery.brew`
+
+Homebrew through nix-darwin's `homebrew` module. It also adds `/opt/homebrew/bin` to the
+system path.
+
+```nix
+{
+  cattery.brew = {
+    enable = true;
+    taps = [ "apple/apple" ];
+    brews = [ "mas" ];
+    casks = [ "raycast" ];
+    masApps = {
+      Xcode = 497799835;
+    };
+    # "none", "check", "uninstall", or "zap". Sets homebrew.onActivation.cleanup.
+    cleanup = "zap";
+  };
+}
+```
+
+`onActivation.autoUpdate` and `onActivation.upgrade` default to `true`. `extraOptions` is
+merged into `homebrew`.
+
+### `cattery.services.wg-quick` and `cattery.services.sing-box`
+
+Both modules are shared, so the same configuration works on NixOS and macOS:
+
+```nix
+{
+  # Brings up /etc/wireguard/wg0.conf.
+  cattery.services.wg-quick.configNames = [ "wg0" ];
+
+  cattery.services.sing-box = {
+    enable = true;
+    settings.log.level = "warn";
+  };
+}
+```
+
+On NixOS they use `networking.wg-quick.interfaces` and the NixOS `services.sing-box`
+module. On macOS each one runs as a launchd daemon that waits for the Nix store volume
+before it starts and logs to `/var/log/wg-quick-<name>.log` or `/var/log/sing-box.log`.
+macOS has no kernel WireGuard, so `wg-quick` uses `wireguard-go` there.
+
+`wg-quick.enable` defaults to `true` as soon as `configNames` is not empty. The
+configuration files usually come from [secrets](/secrets#example-wireguard). On Linux,
+sing-box `settings` can reference secret files with `_secret`. macOS writes the settings
+to the Nix store, so `_secret` is rejected there. Put the whole config in the sing-box
+secret file instead.
+
+`cattery.services.openssh` turns on the OpenSSH server on macOS, and `cattery.system.useful`
+applies Finder and other macOS defaults, such as showing all file extensions and not
+writing `.DS_Store` files on network and USB volumes.
+
+<!-- Source: /secrets -->
+
+# Secrets
+
+`cattery.secrets` is a layer over [agenix](https://github.com/ryantm/agenix). You keep
+age-encrypted files in a directory with a fixed layout, request them by name, and cattery
+turns each request into an `age.secrets` entry. Service modules that need config files
+from secrets request them for you and link the decrypted files into `/etc`.
+
+The same options exist on NixOS and nix-darwin (`modules/shared/secrets`) and in Home
+Manager (`modules/home/secrets`). agenix's NixOS, nix-darwin, and Home Manager modules
+are part of the cattery `default` bundles.
+
+## How a secret flows
+
+```mermaid
+flowchart TD
+  repo["secrets repository"]
+  scope["scope directory"]
+  request["cattery.secrets.*.files"]
+  age["age.secrets"]
+  run["decrypted file"]
+  etc["/etc entry"]
+  app["service or program"]
+
+  repo --> scope
+  scope --> request
+  request --> age
+  age --> run
+  run --> etc
+  run --> app
+  etc --> app
+```
+
+1. The secrets repository holds one directory per scope, described below.
+2. A module or your host config requests a file under `cattery.secrets`.
+3. cattery adds an `age.secrets` entry with the encrypted file and its owner and mode.
+4. agenix decrypts it at activation time. The `path` of the request points at the result.
+5. Service modules optionally link the decrypted file into `/etc`.
+
+## Enable secrets
+
+```nix
+{ inputs, ... }:
+{
+  cattery.secrets = {
+    enable = true;
+    # Directory with the encrypted files. Defaults to "<cattery.user.home>/agenix".
+    secretsPath = "${inputs.my-secrets}";
+  };
+}
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `enable` | `false` | Turns on agenix secrets and installs the `agenix` command |
+| `secretsPath` | `"${cattery.user.home}/agenix"` | Directory with the `.age` files |
+| `secretsDir` | `null` | Sets `age.secretsDir`. `null` keeps the agenix default |
+| `secretsMountPoint` | `null` | Sets `age.secretsMountPoint`. `null` keeps the agenix default |
+| `files` | read-only | Every requested secret, keyed by its `age.secrets` name |
+
+agenix decrypts with the host's SSH host keys on NixOS and nix-darwin, and with the
+user's SSH keys in Home Manager. With [impermanence](/impermanence), cattery points
+`age.identityPaths` at the copies on the persistent volume.
+
+## Scopes and layout
+
+Encrypted files are sorted by who may read them and which host they belong to:
+
+```text
+<secretsPath>/
+├── hosts/<host>/global/<program>/<file>.age        # hosts-global
+├── hosts/<host>/users/<user>/<program>/<file>.age  # hosts-user
+├── shared/global/<program>/<file>.age              # shared-global
+└── shared/users/<user>/<program>/<file>.age        # shared-user
+```
+
+| Scope | Directory | Requested under |
+|---|---|---|
+| `hosts-global` | `hosts/<host>/global` | `cattery.secrets.hosts.global.files` |
+| `hosts-user` | `hosts/<host>/users/<user>` | `cattery.secrets.hosts.users.<user>.files` |
+| `shared-global` | `shared/global` | `cattery.secrets.shared.global.files` |
+| `shared-user` | `shared/users/<user>` | `cattery.secrets.shared.users.<user>.files` |
+
+`<host>` is `purr.meta.host`, the directory name of the host in a purr flake. Outside purr
+pass it in `specialArgs.purr.meta.host`. Without it, cattery uses `localhost`.
+
+## Request a file
+
+The attribute name is the path below the scope directory, without `.age`:
+
+```nix
+{ config, ... }:
+{
+  # hosts/<host>/global/wireguard/wg0.conf.age
+  cattery.secrets.hosts.global.files."wireguard/wg0.conf" = { };
+
+  # shared/users/alice/ssh/known_hosts.age, owned by alice
+  cattery.secrets.shared.users.alice.files."ssh/known_hosts" = {
+    mode = "0444";
+  };
+
+  services.foo.configFile =
+    config.cattery.secrets.hosts.global.files."wireguard/wg0.conf".path;
+}
+```
+
+Each request accepts these options:
+
+| Option | Default | Description |
+|---|---|---|
+| `mode` | `"0400"` | File mode of the decrypted file |
+| `owner` | the user, or `root` for `global` | Owner of the decrypted file. System only |
+| `group` | the owner's group | Group of the decrypted file. System only |
+| `symlink` | `true` | Whether agenix symlinks the decrypted file into place |
+| `file` | derived | The encrypted file under `secretsPath` |
+| `secretName` | derived | The `age.secrets` key, for example `hosts/<host>/global/wireguard/wg0.conf` |
+| `path` | read-only | Where the decrypted file ends up |
+
+In Home Manager, request user files under `users.<user>`, where the user's key can
+decrypt them. Home Manager requests have no `owner` or `group`.
+
+## Secrets of service modules
+
+Services and programs that read config files from secrets have a `secrets` option next to
+their other options, for example `cattery.services.nginx.secrets`. It is enabled when both
+the service and `cattery.secrets` are enabled:
 
 | Option | Description |
 |---|---|
-| `enable` | Enable Catppuccin |
-| `autoEnable` | Enable all Catppuccin integrations by default. Defaults to the value of `enable` |
-| `extraOptions` | Extra options merged into the Catppuccin configuration |
-
-## Desktop
-
-### Compositors and display managers
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.desktop.hyprland` | Hyprland with XWayland (NixOS). The home-manager module adds `require` and `on` event callbacks | `enable`, `require`, `on` |
-| `cattery.desktop.niri` | Niri configuration (home-manager) | `enable`, `configText`, `include`, `spawnAtStartup`, `binds` |
-| `cattery.desktop.plasma` | KDE Plasma configuration through plasma-manager (home-manager) | `enable`, `settings` |
-| `cattery.desktop.gnome` | GNOME with GDM (NixOS) | `enable` |
-| `cattery.desktop.lightdm` | LightDM (NixOS) | `enable` |
-
-### Hyprland themes
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.desktop.hyprland.theme.charm-cat` | Hyprland theme with waybar, kitty, anyrun, hyprlock, mako, wlogout, and awww wallpaper | `enable`, `greetd.enable` (NixOS) |
-| `cattery.desktop.hyprland.theme.caelestia` | Caelestia theme with SDDM on NixOS. The home-manager module provides settings and persistence | `enable`, `settings`, `persistence` |
-
-### Charm-cat sub-modules
-
-| Module | Description |
-|---|---|
-| `cattery.desktop.hyprland.theme.charm-cat.audio` | pipewire, wireplumber, pavucontrol, brightnessctl |
-| `cattery.desktop.hyprland.theme.charm-cat.convention` | Workspace conventions, keybinds, monitor rules |
-| `cattery.desktop.hyprland.theme.charm-cat.fcitx` | Fcitx5 input method integration |
-| `cattery.desktop.hyprland.theme.charm-cat.file-manager` | Dolphin file manager |
-| `cattery.desktop.hyprland.theme.charm-cat.launcher` | Anyrun with plugins |
-| `cattery.desktop.hyprland.theme.charm-cat.lock-screen` | Hyprlock and hypridle screen lock |
-| `cattery.desktop.hyprland.theme.charm-cat.notification` | Mako notification daemon |
-| `cattery.desktop.hyprland.theme.charm-cat.screenshots` | Hyprshot, grim, slurp, and wl-clipboard |
-| `cattery.desktop.hyprland.theme.charm-cat.terminal` | Kitty with JetBrains Mono Nerd Font |
-| `cattery.desktop.hyprland.theme.charm-cat.vscode` | VS Code workspace integration |
-| `cattery.desktop.hyprland.theme.charm-cat.wallpaper` | Awww wallpaper rotation |
-| `cattery.desktop.hyprland.theme.charm-cat.waybar` | Waybar configuration |
-| `cattery.desktop.hyprland.theme.charm-cat.wlogout` | Wlogout power menu |
-
-### Caelestia sub-modules
-
-| Module | Description |
-|---|---|
-| `cattery.desktop.hyprland.theme.caelestia.convention` | Settings, workspace action script, workspace switching |
-| `cattery.desktop.hyprland.theme.caelestia.audio` | pipewire, wireplumber, pavucontrol, brightnessctl |
-| `cattery.desktop.hyprland.theme.caelestia.fcitx` | Fcitx5 integration |
-| `cattery.desktop.hyprland.theme.caelestia.file-manager` | Thunar with archive and volume plugins |
-| `cattery.desktop.hyprland.theme.caelestia.idle` | Hypridle and the caelestia shell lock |
-| `cattery.desktop.hyprland.theme.caelestia.screenshots` | Hyprshot screenshot tool |
-| `cattery.desktop.hyprland.theme.caelestia.terminal` | Kitty with JetBrains Mono Nerd Font |
-
-### Desktop addons
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.desktop.addons.xdg-portal` | XDG Desktop Portal with wlr | `enable` |
-| `cattery.desktop.addons.chromium-support` | Wayland Chromium and Electron (`NIXOS_OZONE_WL=1`) | `enable` |
-| `cattery.desktop.xdg` | MIME default applications (home-manager) | `app.browser`, `app.editor`, `app.audio`, `app.image`, `app.video`, `app.mailto`, `app.calendar` |
-
-### Hyprland addons
-
-| Module | Description |
-|---|---|
-| `cattery.desktop.hyprland.addons.hyprshot` | Screenshot tool (hyprshot, grim, slurp) |
-| `cattery.desktop.hyprland.addons.hyprlock` | Screen locker |
-| `cattery.desktop.hyprland.addons.hypridle` | Idle management daemon |
-
-## Gaming
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.game.steam` | Steam with protonup-qt, remote play, and hardware support | `enable`, `persistence` |
-| `cattery.apps.game.gale` | Gale game launcher | `enable`, `persistence` |
-| `cattery.apps.game` | Heroic Games Launcher and r2modman (home-manager) | `enable` |
-| `cattery.apps.hmcl` | HMCL Minecraft launcher | `enable`, `persistence` |
-| `cattery.system.gpu.amd` | AMD GPU driver (`amdgpu` kernel module) | `enable` |
-
-## Security
-
-### Secrets (agenix)
-
-See the [Secrets and agenix](/secrets) page for setup details.
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.secrets` | agenix secrets with host, shared, and user scopes | `enable`, `yubikey.enable`, `secretsDir`, `secretsMountPoint`, `secretsPath`, `hosts`, `shared`, `files` |
-| `cattery.nix.secrets` | Encrypted Nix configuration included through `nix.extraOptions` | `enable`, `scope`, `etc.enable`, `etc.useSymlink`, `etc.dirPath`, `files` |
-
-### Impermanence
-
-See [Impermanence](/impermanence) for setup examples and the full list of persisted paths.
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.system.impermanence` | Ephemeral root with persistent state (NixOS) | `enable`, `directories`, `files`, `persistencePath`, `extraOptions` |
-| `cattery.system.impermanence` | Ephemeral home with persistent state (home-manager) | `enable`, `directories`, `files`, `persistencePath`, `xdg.userDirs`, `xdg.cache`, `xdg.config`, `xdg.data`, `xdg.state`, `extraOptions` |
-| `cattery.system.fileSystems.btrfs.impermanence` | BTRFS subvolume rolling for impermanence | Per subvolume: `device`, `tempDir`, `oldSubvolDir`, `subvol` |
-
-The home-manager module persists `.ssh`, `.pki`, and the XDG user directories by default.
-
-`xdg.userDirs` has `enable` and a read-only `full`. `xdg.cache`, `xdg.config`, `xdg.data`, and `xdg.state` add `directories` and `files`. Set `xdg.userDirs.projects = null` to skip the `Projects` directory introduced by `xdg-user-dirs` 0.20.
-
-### Secure Boot
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.system.boot.lanzaboote` | Secure Boot with lanzaboote | `enable`, `pkiBundle`, `extraOptions` |
-
-### Other security
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.security.pam` | PAM configuration passthrough | Attribute set merged into `security.pam` |
-| `cattery.apps.yubikey` | YubiKey packages, pcscd, and optional agent | `enable`, `agent.enable`, `touch-detector.enable` |
-| `cattery.apps.safety` | Bitwarden desktop (home-manager) | `enable` |
-
-## Services
-
-### Web and reverse proxy
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.services.nginx` | Nginx with `conf.d` includes | `enable`, `httpSubConfigPath`, `commonHttpConfig`, `httpConfig`, `appendHttpConfig`, `virtualHosts`, `preStart`, `extraOptions` |
-| `cattery.services.nginx.secrets` | Encrypted nginx `conf.d` files | Auto-enabled with secrets |
-| `cattery.services.acme` | Let's Encrypt certificates | `enable`, `useRoot`, `email`, `group`, `dnsProvider`, `postRun`, `reloadServices`, `certs`, `extraOptions` |
-| `cattery.services.acme.secrets` | Encrypted ACME DNS provider credentials | Auto-enabled with secrets |
-| `cattery.services.adguardhome` | AdGuard Home DNS server and web interface | `enable`, `package`, `openFirewall`, `allowDHCP`, `mutableSettings`, `host`, `port`, `settings`, `useWizard`, `extraArgs`, `extraOptions` |
-| `cattery.services.adguardhome.secrets` | Encrypted `AdGuardHome.yaml` | Auto-enabled with secrets. Uses the file when `useWizard` is set |
-| `cattery.services.avahi` | Avahi mDNS | `enable`, `openFirewall`, `publish.enable`, `extraOptions` |
-
-### Git forges
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.services.forgejo` | Forgejo | `enable`, `dbBackend`, `useWizard`, `configFile.settingsPath`, `settings`, `extraOptions` |
-| `cattery.services.forgejo.secrets` | Encrypted Forgejo `app.ini` | Auto-enabled with secrets. Uses the file when `useWizard` is set |
-| `cattery.services.gitea` | Gitea | `enable`, `dbBackend`, `useWizard`, `configFile.settingsPath`, `settings`, `extraOptions` |
-| `cattery.services.gitea.secrets` | Encrypted Gitea `app.ini` | Auto-enabled with secrets. Uses the file when `useWizard` is set |
-| `cattery.services.gitea-actions-runner` | Gitea Actions CI runner | `enable`, `package`, `url`, `instances.<name>.enable`, `instances.<name>.name`, `instances.<name>.url`, `instances.<name>.tokenFile`, `instances.<name>.labels`, `instances.<name>.settings`, `instances.<name>.extraOptions` |
-| `cattery.services.gitea-actions-runner.secrets` | Encrypted runner token files | Auto-enabled with secrets |
-
-### Databases
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.services.postgresql` | PostgreSQL with optional external configuration | `enable`, `package`, `dataDir`, `openFirewall`, `enableTCPIP`, `useWizard`, `configFile.settingsPath`, `settings`, `enableJIT`, `extraOptions`, `ensureDatabases`, `ensureUsers` |
-| `cattery.services.postgresql.secrets` | Encrypted PostgreSQL configuration | Auto-enabled with secrets. Uses the file when `useWizard` is set |
-
-### Password manager
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.services.vaultwarden` | Vaultwarden (Bitwarden-compatible) | `enable`, `dbBackend`, `configFile.settingsPath`, `extraOptions` |
-| `cattery.services.vaultwarden.secrets` | Encrypted Vaultwarden environment file | Auto-enabled with secrets |
-
-### VPN and networking
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.services.tailscale` | Tailscale | `enable`, `extraOptions` |
-| `cattery.services.cloudflared` | Cloudflare Tunnel | `enable`, `tunnels`, `extraOptions` |
-| `cattery.services.cloudflared.secrets` | Encrypted tunnel credentials | Auto-enabled with secrets |
-| `cattery.services.wg-quick` | WireGuard `wg-quick` | `enable`, `configPrefix`, `configNames` |
-| `cattery.services.wg-quick.secrets` | Encrypted WireGuard configurations | Auto-enabled with secrets |
-| `cattery.services.sing-box` | sing-box proxy | `enable`, `settings` |
-| `cattery.services.sing-box.secrets` | Encrypted `config.json` | Auto-enabled with secrets |
-| `cattery.services.smartdns` | SmartDNS | `enable`, `openFirewall`, `extraOptions` |
-
-### Containers and virtual machines
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.services.docker` | Docker with BTRFS storage on non-container systems | `enable`, `extraOptions` |
-| `cattery.services.containerd` | containerd runtime | `enable`, `settings`, `extraPackages`, `extraOptions` |
-| `cattery.containers` | Declarative NixOS containers with automatic IP addresses | Per container: `autoStart`, `modules`, `userName`, `networkMode`, `hostBridge`, `forwardPorts`, `autoGenerateStaticIp`, `bindMounts`, `hostModules`, `specialArgs`, `config`, `extraOptions` |
-| `cattery.services.qemu-guest` | QEMU guest agent | `enable` |
-| `cattery.services.cloud-init` | cloud-init for cloud VMs | `enable`, `network.enable`, `extraOptions` |
-| `cattery.services.firecracker` | Firecracker microVM support | `enable`, `extraPackages`, `user`, `group`, `stateDir`, `enableKVM`, `kernelModules` |
-| `cattery.services.flintlock` | Flintlock microVM lifecycle service | `enable`, `stateDir`, `socketDir`, `containerdSocket`, `containerdNamespace`, `grpcEndpoint`, `enableHttp`, `httpEndpoint`, `insecure`, `tlsCert`, `tlsKey`, `parentInterface`, `bridgeName`, `enableExecApi`, `enableSshProxyApi`, `verbosity`, `extraFlags` |
-
-### Storage and file sharing
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.services.samba` | Samba server | `enable`, `openFirewall`, `useWizard`, `configFile.settingsPath`, `settings`, `persistence`, `extraOptions` |
-| `cattery.services.samba.secrets` | Encrypted `smb.conf` | Auto-enabled with secrets. Uses the file when `useWizard` is set |
-| `cattery.services.samba-wsdd` | Samba Web Service Discovery | `enable`, `openFirewall`, `extraOptions` |
-| `cattery.services.nfs` | NFS server | `enable`, `openFirewall`, `useWizard`, `configFile.settingsPath`, `exports`, `extraOptions` |
-| `cattery.services.nfs.secrets` | Encrypted exports file | Auto-enabled with secrets. Uses the file when `useWizard` is set |
-| `cattery.services.sanoid` | Sanoid ZFS snapshots | `enable`, `useWizard`, `configFile.settingsPath`, `templates`, `datasets`, `interval`, `extraArgs`, `persistence`, `extraOptions` |
-| `cattery.services.sanoid.secrets` | Encrypted Sanoid configuration | Auto-enabled with secrets. Uses the file when `useWizard` is set |
-| `cattery.services.syncoid` | Syncoid ZFS replication | `enable`, `interval`, `commands`, `commonArgs`, `sshKey`, `extraOptions` |
-| `cattery.services.target` | LIO iSCSI target | `enable`, `openFirewall`, `useWizard`, `configFile.enable`, `configFile.settingsPath`, `persistence`, `extraOptions` |
-| `cattery.services.target.secrets` | Encrypted target configuration | Auto-enabled with secrets. Uses the file when `useWizard` is set |
-
-### Orchestration and monitoring
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.services.k3s` | K3s Kubernetes | `enable`, `role`, `serverAddr`, `tokenFile`, `agentTokenFile`, `clusterInit`, `disableAgent`, `disable`, `extraFlags`, `configPath`, `nodeName`, `nodeIP`, `manifests`, `autoDeployCharts`, `charts`, `extraPackages`, `openFirewall`, `extraOptions` |
-| `cattery.services.kubernetes` | Upstream Kubernetes | `enable`, `roles`, `masterAddress`, `apiserverAddress`, `clusterCidr`, `easyCerts`, `dataDir`, `featureGates`, `extraPackages`, `openFirewall`, `extraOptions` |
-| `cattery.services.hydra` | Hydra continuous integration server | `enable`, `openFirewall`, `hydraURL`, `port`, `listenHost`, `notificationSender`, `smtpHost`, `useSubstitutes`, `minimumDiskFree`, `minimumDiskFreeEvaluator`, `extraConfig`, `extraOptions` |
-| `cattery.services.netdata` | Netdata monitoring | `enable`, `config`, `extraOptions` |
-| `cattery.services.beszel` | Beszel monitoring hub and agent | `enable`, `openFirewall`, `hub.enable`, `hub.host`, `hub.port`, `agent.enable`, `agent.environmentFile`, `agent.smartmon.enable`, `extraOptions` |
-| `cattery.services.beszel.secrets` | Encrypted beszel agent environment file | Auto-enabled with secrets and the agent |
-
-### Development and system services
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.services.vscode-server` | VS Code remote server | `enable`, `extraOptions`, `persistence` |
-| `cattery.services.openssh` | OpenSSH server | `enable`, `settings`, `extraOptions` |
-| `cattery.services.cron` | Cron daemon | `enable`, `extraOptions` |
-| `cattery.services.getty` | TTY autologin | `enable`, `autologinUser`, `extraOptions` |
-| `cattery.services.gpg-agent` | GPG agent with SSH support (home-manager) | `enable`, `enableSshSupport`, `enableExtraSocket`, `verbose`, `sshKeys`, `extraConfig`, `pinentry.package`, `extraOptions` |
-| `cattery.services.awww` | Awww wallpaper rotation (home-manager) | `enable`, `mode`, `wallpaperDir`, `interval`, `resizeType`, `transition`, `extraOptions` |
-
-## CLI apps
-
-### Development kits
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.dev-kit.git` | Git with signing, LFS, and credential helpers | `enable`, `signing`, `sendEmail`, `includes`, `ignores`, `settings`, `extraOptions` |
-| `cattery.cli-apps.dev-kit.git.secrets` | Encrypted Git include configuration | Auto-enabled with secrets |
-| `cattery.cli-apps.dev-kit.nix` | alejandra, nixfmt, nil, nix-tree | `enable` |
-| `cattery.cli-apps.dev-kit.rust` | rustup and sccache | `enable`, `persistence` |
-| `cattery.cli-apps.dev-kit.go` | Go toolchain | `enable` |
-| `cattery.cli-apps.dev-kit.java` | JDK (GraalVM by default), Maven, Gradle | `enable`, `jdk`, `maven.enable`, `gradle.enable`, `gradle.home`, `gradle.initScripts`, `gradle.settings`, `persistence` |
-| `cattery.cli-apps.dev-kit.javascript` | Node.js, corepack, bun, pnpm, yarn | `enable`, `needs`, `persistence` |
-| `cattery.cli-apps.dev-kit.cpp` | GCC, CMake, autoconf, automake | `enable` |
-| `cattery.cli-apps.dev-kit.lua` | LuaJIT | `enable` |
-| `cattery.cli-apps.dev-kit.wasm` | Binaryen, Emscripten | `enable` |
-| `cattery.cli-apps.dev-kit.dive` | Docker image analyzer | `enable` |
-| `cattery.cli-apps.dev-kit.jujutsu` | Jujutsu VCS with signing support | `enable`, `signing`, `ignores`, `settings`, `extraOptions`, `persistence` |
-
-### Shells
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.shell.fish` | Fish shell | `enable`, `persistence` |
-| `cattery.cli-apps.shell.zsh` | Zsh with autosuggestion and syntax highlighting | `enable` |
-| `cattery.cli-apps.shell.nushell` | Nushell | `enable`, `settings`, `extraConfig`, `persistence` |
-| `cattery.cli-apps.shell.atuin` | Shell history sync | `enable`, `persistence` |
-| `cattery.cli-apps.shell.direnv` | direnv and nix-direnv | `enable`, `persistence` |
-| `cattery.cli-apps.shell.starship` | Starship prompt | `enable`, `settings` |
-| `cattery.cli-apps.shell.powershell` | PowerShell (Darwin) | `enable` |
-
-### Editors
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.editor.vim` | Vim | `enable`, `extraOptions` |
-| `cattery.cli-apps.editor.neovim` | Neovim | `enable`, `extraOptions` |
-| `cattery.cli-apps.editor.helix` | Helix | `enable`, `extraOptions` |
-
-### File management
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.file-manager.yazi` | Yazi terminal file manager | `enable` |
-| `cattery.cli-apps.disk` | ifuse, mtools, nfs-utils | `enable` |
-
-### Security CLI
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.security.gnupg` | GnuPG. The NixOS module adds agent options; the home-manager module adds persistence | `enable`, `agent.enable`, `agent.enableSSHSupport`, `agent.extraOptions`, `persistence` |
-| `cattery.cli-apps.security.gnupg.secrets` | Encrypted GnuPG files | Auto-enabled with secrets |
-| `cattery.cli-apps.security.yubihsm` | YubiHSM shell and connector | `enable` |
-| `cattery.cli-apps.security.fido2` | libfido2 | `enable` |
-| `cattery.cli-apps.openssh` | OpenSSH client | `enable` |
-
-### SSH
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.ssh` | SSH client configuration (home-manager) | `enable`, `includeNames`, `includes` |
-| `cattery.cli-apps.ssh` | SSH known hosts management (NixOS) | `knownHostsFileNames`, `knownHostsFiles` |
-| `cattery.cli-apps.ssh.secrets` | Encrypted SSH include files or known hosts files | Auto-enabled with secrets |
-| `cattery.cli-apps.mtr` | MTR network diagnostic | `enable` |
-
-### Nix tools
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.nix.home-manager` | home-manager self-management | `enable`, `persistence` |
-| `cattery.cli-apps.nix.nix-index` | nix-index and comma | `enable` |
-| `cattery.cli-apps.nix.nix-ld` | nix-ld for non-NixOS binaries | `enable` |
-
-### Operations
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.operations.cloud` | turso-cli, awscli2 | `enable`, `persistence` |
-| `cattery.cli-apps.operations.kubernetes` | kubectl, helm, argocd | `enable`, `persistence` |
-| `cattery.cli-apps.operations.serverless` | faas-cli, kn, func, fission, nomad | `enable`, `persistence` |
-
-### Tools
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.tool.useful` | CLI packages and shell aliases | `enable`, `commonAliases`, `persistence` |
-| `cattery.cli-apps.tool.gh` | GitHub CLI | `enable`, `settings`, `extraOptions`, `persistence` |
-| `cattery.cli-apps.tool.fastfetch` | System information fetcher | `enable`, `settings` |
-| `cattery.cli-apps.tool.hyfetch` | Pride-themed fastfetch fork | `enable`, `settings` |
-| `cattery.cli-apps.tool.http-utils` | wget, curl, aria2, wrk, oha | `enable` |
-| `cattery.cli-apps.tool.compressor` | p7zip, unar, gzip, bzip2, zip, unzip, xz, zstd | `enable` |
-| `cattery.cli-apps.tool.monitoring` | glances, inxi, iftop, btop, htop | `enable` |
-| `cattery.cli-apps.tool.network` | inetutils (telnet, ping) | `enable` |
-| `cattery.cli-apps.tool.installer` | disko, colmena, nixos-anywhere, deploy-rs | `enable`, `persistence` |
-| `cattery.cli-apps.tool.tldr` | tlrc with a periodic update service | `enable`, `period`, `persistence` |
-| `cattery.cli-apps.tool.speedtest` | speedtest-cli and speedtest-go | `enable` |
-| `cattery.cli-apps.tool.thefuck` | Command correction | `enable` |
-| `cattery.cli-apps.tool.claude-code` | Claude Code | `enable`, `persistence` |
-| `cattery.cli-apps.tool.opencode` | opencode | `enable`, `persistence` |
-| `cattery.cli-apps.tool.pi` | pi coding agent | `enable`, `persistence`, `settings`, `models`, `context`, `extraPackages` |
-| `cattery.cli-apps.tool.tea` | tea CLI with a Git credential helper | `enable`, `package`, `gitCredentialHelper.enable`, `gitCredentialHelper.hosts`, `persistence` |
-| `cattery.cli-apps.tool.feishu-cli` | Feishu CLI | `enable`, `persistence` |
-| `cattery.cli-apps.tool.lark-cli` | Lark CLI | `enable`, `persistence` |
-| `cattery.cli-apps.tool.ollama` | Ollama | `enable` |
-| `cattery.cli-apps.tool.codex` | OpenAI Codex CLI | `enable`, `persistence`, `settings`, `context` |
-| `cattery.cli-apps.tool.misc` | Pre-commit cache persistence | `enable`, `persistence` |
-| `cattery.cli-apps.tool.ventoy` | Ventoy bootable USB tool | `enable` |
-| `cattery.cli-apps.tool.acme-sh` | acme.sh ACME client | `enable` |
-| `cattery.cli-apps.misc` | psmisc (killall), usbutils (lsusb) | `enable` |
-| `cattery.cli-apps.warp` | Cloudflare WARP | `enable` |
-| `cattery.cli-apps.cloudflared` | cloudflared CLI | `enable`, `persistence` |
-
-### Database CLI
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.database.sqlite` | SQLite | `enable` |
-
-### Video tools
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.cli-apps.video.visual` | brotli, ffmpeg-full, imagemagick, flac, libheif, libwebp, optipng | `enable` |
-| `cattery.cli-apps.video.youtube` | yt-dlp | `enable` |
-
-## Apps (GUI)
-
-### Development
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.vscode` | VS Code with Wayland support and profiles | `enable`, `profiles`, `commandLineArgs`, `defaultEditor`, `extraOptions`, `persistence` |
-| `cattery.apps.code-cursor` | Cursor editor | `enable`, `defaultEditor`, `persistence` |
-| `cattery.apps.jetbrains` | JetBrains IDEs (home-manager). On NixOS the module also installs Toolbox and Android Studio | `enable`, `persistence` |
-| `cattery.apps.zed-editor` | Zed editor | `enable`, `extraPackages`, `userSettings`, `userKeymaps`, `userTasks`, `extensions`, `mutableUserTasks`, `installRemoteServer`, `defaultEditor`, `extraOptions`, `persistence` |
-
-### Terminals
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.ghostty` | Ghostty terminal | `enable`, `settings` |
-| `cattery.apps.wezterm` | WezTerm | `enable`, `extraConfig` |
-| `cattery.apps.foot` | Foot terminal | `enable`, `settings` |
-
-### Communication
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.instant-messengers` | Telegram and Vesktop (Discord), plus Signal, Element, and Feishu on Linux | `enable`, `persistence` |
-| `cattery.apps.slack` | Slack | `enable`, `persistence` |
-| `cattery.apps.zoom-us` | Zoom | `enable` |
-
-### Browser and mail
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.browser` | Firefox, Chromium, or Chrome with Wayland flags | `enable`, `needs`, `persistence` |
-| `cattery.apps.thunderbird` | Thunderbird with optional search settings | `enable`, `search`, `settings`, `persistence` |
-
-### Productivity
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.useful` | FileZilla, GParted, Obsidian, Kleopatra, LibreOffice | `enable`, `persistence` |
-| `cattery.apps.science` | GeoGebra | `enable`, `persistence` |
-| `cattery.apps.safety` | Bitwarden desktop | `enable` |
-
-### Graphics
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.graphics` | GIMP, Inkscape, nomacs, imv, Krita | `enable`, `persistence` |
-
-### Remote access
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.remote` | RustDesk, KRDC, Remmina | `enable`, `needs`, `persistence` |
-
-### Video and media
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.video` | Syncplay, VLC, mpv, OBS Studio | `enable`, `persistence` |
-| `cattery.apps.iina` | IINA player (Darwin) | `enable` |
-
-### Gaming launchers
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.game` | Heroic Games Launcher and r2modman | `enable` |
-| `cattery.apps.hmcl` | HMCL Minecraft launcher | `enable`, `persistence` |
-
-### Virtualization
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.apps.vmware` | VMware guest and host | `enable`, `persistence` |
-| `cattery.apps.winbox` | MikroTik Winbox (Linux) | `enable`, `package`, `openFirewall`, `persistence` |
-
-## System
-
-### Core system
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.nix` | Nix settings: flakes, automatic optimisation, garbage collection, and a `beans` registry entry | `enable` |
-| `cattery.system.locale` | System locale | `enable`, `defaultLocale` |
-| `cattery.system.time` | Time zone | `enable`, `timeZone` |
-| `cattery.system.network` | NetworkManager | `enable` |
-| `cattery.system.network.wireless` | iwd and NetworkManager Wi-Fi | `enable` |
-| `cattery.system.network.bridges` | Network bridges | Per bridge: `interfaces`, `rstp`, `ipv4`, `ipv6`, `useDHCP` |
-| `cattery.system.network.nat` | NAT with IPv6 | `enable`, `enableIPv6`, `internalInterfaces`, `externalInterface` |
-| `cattery.system.peripherals` | CUPS, PipeWire, Bluetooth, 32-bit graphics, geoclue | `enable` |
-| `cattery.system.automount` | devmon, gvfs, udisks2 | `enable` |
-| `cattery.system.fcitx5` | Fcitx5 with rime and GTK addons | `enable`, `persistence` |
-| `cattery.system.fonts` | Open Sans, Noto, Source Han, DejaVu, Fira Code, Monaspace, Nerd Fonts | `enable`, `packages`, `extraPackages` |
-| `cattery.system.ulimit` | Open files limit | `enable`, `openFilesLimit` |
-
-### Boot
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.system.boot.efi` | systemd-boot UEFI | `enable`, `configurationLimit` |
-| `cattery.system.boot.grub` | GRUB with nixos-grub2-theme | `enable`, `device`, `configurationLimit` |
-| `cattery.system.boot.kernel` | Kernel selection and sysctl settings | `useLatest`, `version`, `useLatestZfsCompatible`, `sysctl`, `useIpForward` |
-| `cattery.system.boot.binfmt` | QEMU binfmt for aarch64 emulation | `enable` |
-| `cattery.system.boot.lanzaboote` | Secure Boot with lanzaboote | `enable`, `pkiBundle`, `extraOptions` |
-
-### File systems
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.system.fileSystems.btrfs.impermanence` | BTRFS subvolume rolling initrd service | Per subvolume: `device`, `tempDir`, `oldSubvolDir`, `subvol` |
-| `cattery.system.fileSystems.nfs` | NFS client mounts | `enable`, `client.<name>.server`, `client.<name>.mounts.<name>.export`, `client.<name>.mounts.<name>.mountPoint`, `client.<name>.mounts.<name>.autoMountOpts`, `client.<name>.mounts.<name>.extraOptions` |
-| `cattery.system.fileSystems.samba` | CIFS and Samba client mounts | `enable`, `client.<name>.hostUrl`, `client.<name>.binds.<name>.uid`, `client.<name>.binds.<name>.gid`, `client.<name>.binds.<name>.autoMountOpts`, `client.<name>.binds.<name>.secretsPath`, `client.<name>.binds.<name>.extraOptions` |
-| `cattery.system.fileSystems.samba.secrets` | Encrypted Samba client credential files | Auto-enabled with secrets |
-| `cattery.system.fileSystems.webdav` | WebDAV client mounts | `enable`, `client.<name>.url`, `client.<name>.mounts.<name>.path`, `client.<name>.mounts.<name>.mountPoint`, `client.<name>.mounts.<name>.autoMountOpts`, `client.<name>.mounts.<name>.extraOptions` |
-| `cattery.system.fileSystems.webdav.secrets` | Encrypted WebDAV credentials | Auto-enabled with secrets |
-| `cattery.system.fileSystems.zfs` | ZFS support with scrub, trim, and snapshot services | `enable`, `autoScrub.enable`, `autoScrub.interval`, `autoSnapshot.enable`, `trim.enable`, `trim.interval`, `persistence`, `extraOptions` |
-
-### Platform
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.system.wsl` | NixOS-WSL integration | `enable` |
-| `cattery.system.proxmox.lxc` | Proxmox LXC container | `enable`, `manageNetwork`, `manageHostName` |
-| `cattery.system.sudoTouch` | macOS Touch ID for sudo | `enable` |
-| `cattery.system.useful` | macOS defaults | `enable` |
-| `cattery.brew` | Homebrew with brews and casks (Darwin) | `enable`, `brews`, `casks` |
-
-## User
-
-### cattery.user
-
-Core user configuration. Many modules read these values for defaults.
-
-| Option | Type | Description |
-|---|---|---|
-| `name` | str | User name |
-| `realName` | null or str | Full name, used for the Git user name |
-| `email.address` | null or str | Email address |
-| `email.userName` | null or str | Mail account user name, defaults to `email.address` |
-| `email.imap` | null or submodule | IMAP settings with `host` and `port` |
-| `email.smtp` | null or submodule | SMTP settings with `host` and `port` |
-| `defaultUserShell` | null or path or package | Login shell, for example `pkgs.fish`. The matching shell module enables by default |
-| `gpg.signKey` | null or str | GPG signing key |
-| `gpg.encryptKey` | null or str | GPG encryption key |
-| `initialHashedPassword` | null or str | Initial user password hash |
-| `useSecretPasswordFile` | bool | Read the password from an agenix secret |
-| `authorizedKeys.keys` | list of str | SSH authorized keys |
-| `authorizedKeys.keyFiles` | list of path | Files containing SSH authorized keys |
-| `settings` | attrs | Extra values consumed by theme and desktop modules |
-| `home` | null or str | Home directory (read-only) |
-| `uid` | null or int | User ID (read-only) |
-| `gid` | null or int | Group ID (read-only) |
-
-### cattery.home
-
-home-manager bridge. It forwards `extraOptions` to `home-manager.users.<name>`.
-
-| Option | Type | Description |
-|---|---|---|
-| `extraOptions` | attrs | Extra home-manager options |
-
-## Darwin-specific
-
-| Module | Description | Options |
-|---|---|---|
-| `cattery.services.openssh` | OpenSSH on macOS | `enable`, `extraConfig`, `extraOptions` |
-| `cattery.cli-apps.android` | android-tools (Darwin) | `enable` |
-| `cattery.home` | home-manager bridge on Darwin | `extraOptions` |
-
-***
-
-Most modules accept an `extraOptions` attribute set that is merged into the underlying NixOS or home-manager options. Many home-manager modules that write state also expose a `persistence` option, default `true`, which registers paths with `cattery.system.impermanence`.
-
-# Secrets & agenix
-
-cattery integrates [agenix](https://github.com/ryantm/agenix) for encrypted secrets. Service modules that need configuration files have a companion `secrets` module. The companion module adds the encrypted files to `age.secrets`. Many of these modules also link the decrypted file into `/etc`.
-
-## File layout
-
-`cattery.secrets.secretsPath` defaults to `<user.home>/agenix`. The files under that directory are grouped by scope:
-
-```
-<secretsPath>/
-├── hosts/<host>/global/        # host-specific, root-owned
-├── hosts/<host>/users/<user>/  # host-specific, user-owned
-├── shared/global/              # shared across hosts, root-owned
-└── shared/users/<user>/        # shared across hosts, user-owned
-```
-
-If you keep secrets in your flake, point the option at that directory:
-
-```nix
-cattery.secrets.secretsPath = ./secrets;
-```
-
-The keys in `secrets.nix` must match the file paths under `secretsPath`.
-
-## Enabling secrets
+| `enable` | Whether to request the files. Defaults to the service's `enable` and `cattery.secrets.enable` |
+| `scope` | `hosts-global`, `hosts-user`, `shared-global`, or `shared-user` |
+| `configNames` | Extra file names to request from the app directory |
+| `files.<name>` | One entry per file, with `fileName`, `source`, `mode`, and the read-only `target`. System modules add `owner` and `group` |
+| `owner`, `group`, `mode` | Defaults for every file of the app. System only for `owner` and `group` |
+| `etc.enable` | Whether to link the files into `/etc`. Defaults to `true` |
+| `etc.dirPath` | Directory below `/etc`, for example `nginx/conf.d` |
+| `etc.useSymlink` | `true` links each file to the decrypted path. `false` copies it with the per-file `mode`, `owner` (as `user`), and `group` |
+
+Copies matter for programs that refuse symlinks or check file ownership. With
+`etc.useSymlink = false`, each `/etc` entry is written with the same owner and mode as the
+decrypted file.
+
+### Example: WireGuard
+
+`cattery.services.wg-quick` requests one `hosts-global` file per interface from the
+`wireguard` directory and links it into `/etc/wireguard`:
 
 ```nix
 {
   cattery.secrets.enable = true;
+  # Decrypts hosts/<host>/global/wireguard/wg0.conf.age
+  # and links it to /etc/wireguard/wg0.conf.
+  cattery.services.wg-quick.configNames = [ "wg0" ];
 }
 ```
 
-`enable` installs the agenix CLI and generates `age.secrets` from the configured files. `cattery.secrets.secretsDir` and `cattery.secrets.secretsMountPoint` are passed to agenix when set.
+Other modules follow the same pattern: `nginx` links into `/etc/nginx/conf.d`, `sing-box`
+reads `/etc/sing-box/config.json`, `cattery.nix.secrets` adds an `!include` of an
+encrypted `nix.conf` fragment, and `cli-apps.ssh` in Home Manager reads `ssh` files from
+the `shared-user` scope.
 
-## Service secrets
+## Write your own secret-backed module
 
-Most companion modules enable themselves when both the parent service and `cattery.secrets` are enabled:
+`lib.cattery.secrets` has the option builders the cattery modules use. Inside a module
+it is `lib.${namespace}.secrets`. Put the secrets option in its own `secrets/default.nix`
+next to the module:
 
 ```nix
-cattery = {
-  secrets.enable = true;
+# modules/nixos/services/myapp/secrets/default.nix
+{ config, lib, namespace, purr ? { }, ... }:
+let
+  inherit (lib.${namespace}.secrets) mkAppSecretsOption;
+  inherit (config.${namespace}.secrets) files;
 
-  services.nginx.enable = true;      # encrypted nginx conf.d files
-  services.forgejo.enable = true;    # encrypted Forgejo app.ini when useWizard is set
-  services.postgresql.enable = true; # encrypted PostgreSQL config when useWizard is set
-  services.wg-quick = {
-    enable = true;
-    configNames = [ "wg0" ];
+  cfgParent = config.${namespace}.services.myapp;
+  cfg = cfgParent.secrets;
+in
+{
+  options.${namespace}.services.myapp.secrets = mkAppSecretsOption {
+    enable = cfgParent.enable && config.${namespace}.secrets.enable;
+    appName = "myapp";
+    dirPath = "myapp";
+    fixedConfig = [
+      {
+        name = "token";
+        fileName = "token.env";
+      }
+    ];
+    scope = "hosts-global";
+    currentInfo = {
+      host = purr.meta.host or "localhost";
+      user = config.${namespace}.user.name;
+    };
+    buildTargetPath = name: files.${name}.path;
+    owner = "myapp";
   };
-  services.cloudflared.enable = true; # encrypted tunnel credentials
-};
+
+  config = lib.mkIf cfg.enable {
+    ${namespace}.secrets = cfg.secretMappingFiles;
+    environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;
+  };
+}
 ```
 
-For services with a host configuration file, set `useWizard = true` on the service to use the encrypted file instead of declarative settings.
-
-`cattery.nix.secrets` is different: it is disabled by default. Set `cattery.nix.secrets.enable = true` to add the encrypted include to `nix.extraOptions`.
-
-## Secret modules
-
-| Module | Secret files |
-|---|---|
-| `cattery.secrets` | Main secrets configuration (hosts, shared, files) |
-| `cattery.nix.secrets` | Encrypted Nix configuration included through `nix.extraOptions` |
-| `cattery.services.nginx.secrets` | nginx `conf.d` files |
-| `cattery.services.acme.secrets` | ACME DNS provider environment files |
-| `cattery.services.adguardhome.secrets` | `AdGuardHome.yaml` when `useWizard` is set |
-| `cattery.services.forgejo.secrets` | Forgejo `app.ini` when `useWizard` is set |
-| `cattery.services.gitea.secrets` | Gitea `app.ini` when `useWizard` is set |
-| `cattery.services.gitea-actions-runner.secrets` | Runner token environment files |
-| `cattery.services.postgresql.secrets` | PostgreSQL configuration when `useWizard` is set |
-| `cattery.services.vaultwarden.secrets` | Vaultwarden environment file |
-| `cattery.services.cloudflared.secrets` | Tunnel credential files |
-| `cattery.services.wg-quick.secrets` | WireGuard configuration files |
-| `cattery.services.sing-box.secrets` | sing-box `config.json` |
-| `cattery.services.samba.secrets` | Samba `smb.conf` when `useWizard` is set |
-| `cattery.services.nfs.secrets` | NFS exports file when `useWizard` is set |
-| `cattery.services.sanoid.secrets` | Sanoid configuration when `useWizard` is set |
-| `cattery.services.target.secrets` | iSCSI target configuration when `useWizard` is set |
-| `cattery.services.beszel.secrets` | Beszel agent environment file |
-| `cattery.system.fileSystems.samba.secrets` | Samba client credential files |
-| `cattery.system.fileSystems.webdav.secrets` | WebDAV credentials |
-| `cattery.cli-apps.ssh.secrets` | SSH include files (home-manager) or known hosts files (NixOS) |
-| `cattery.cli-apps.security.gnupg.secrets` | GnuPG files |
-| `cattery.cli-apps.dev-kit.git.secrets` | Git include configuration |
-
-## Secret scopes
-
-| Scope | Path | Owner | Typical use |
+| Builder | For | Default scope | Owner options and `/etc` links |
 |---|---|---|---|
-| `hosts-global` | `hosts/<host>/global/` | root | System configuration for one host |
-| `hosts-user` | `hosts/<host>/users/<user>/` | user | User configuration for one host |
-| `shared-global` | `shared/global/` | root | System configuration shared by all hosts |
-| `shared-user` | `shared/users/<user>/` | user | User configuration shared by all hosts |
+| `mkAppSecretsOption` | NixOS and nix-darwin services | `hosts-global` | Yes, `owner` defaults to `root` |
+| `mkHomeAppSecretsOption` | Home Manager programs | `hosts-user` | No |
 
-Not every module uses the same default scope. For example, `cattery.services.acme.secrets`, `cattery.services.cloudflared.secrets`, and `cattery.system.fileSystems.samba.secrets` default to `shared-global`. The module source sets the default for each companion module.
+Both take `appName`, `dirPath` (defaults to `appName`), `configNames`, `fixedConfig` (a
+list of `{ name, fileName ? name, description ? ... }`), `scope`, `currentInfo` with
+`host` and `user`, `buildTargetPath`, and `mode` (defaults to `"0400"`). The returned
+option has a read-only `secretMappingFiles`, which is assigned to `cattery.secrets` and
+becomes the `age.secrets` entries.
 
-## Setting up secrets
+`lib.cattery.secrets` also exports `scopeList`, `getSecretPrefix`, and the lower-level
+builders `mkMappingOption`, `mkHomeMappingOption`, `secretFileOptions`,
+`secretSetOptions`, and `toAgeSecrets`.
 
-1. Generate an age identity if you do not already have one:
+## A secrets repository
 
-```bash
-mkdir -p ~/.config/age
-age-keygen -o ~/.config/age/keys.txt
-```
-
-If `age-keygen` is not installed, use `nix run nixpkgs#age -- keygen -o ~/.config/age/keys.txt`.
-
-2. Add the public key to `secrets.nix`. The file lists each encrypted file and its recipients:
-
-```nix
-# secrets.nix
-{
-  "hosts/server/global/nginx.conf.age".publicKeys = [ alice server ];
-}
-```
-
-3. Encrypt the file. Run the command from the directory that contains `secrets.nix`:
+The [`secrets` template](https://templates.nixcafe.org/templates#secrets) creates a
+repository with exactly this layout. You list recipients and files in Nix, edit files
+with `ragenix`, and generate `known_hosts` and SSH config files with
+`nix run .#update-secrets`:
 
 ```bash
-cd ~/agenix
-nix run github:ryantm/agenix -- -e hosts/server/global/nginx.conf.age
+gh repo create my-secrets --template nixcafe-develop/nix-secrets --private --clone
 ```
 
-If you set `cattery.secrets.secretsPath = ./secrets`, run the same command from that directory.
-
-4. Add the identity to the host. On NixOS, agenix reads the host SSH keys by default. To use the key generated in step 1:
-
-```nix
-{
-  age.identityPaths = [ "/home/alice/.config/age/keys.txt" ];
-}
-```
-
-5. Enable the service and the secrets module:
+The `nix-config` and `colmena-config` templates already have a non-flake `my-secrets`
+input. Point it at your repository and turn secrets on in `lib/secrets/default.nix`:
 
 ```nix
-cattery = {
-  secrets.enable = true;
-  services.nginx.enable = true;
+# flake.nix
+my-secrets = {
+  url = "git+ssh://git@github.com/alice/my-secrets.git";
+  flake = false;
 };
 ```
 
-The file is decrypted during activation and linked to its target, for example `/etc/nginx/conf.d/nginx.conf`.
-
-## YubiKey support
-
-`cattery.secrets.yubikey.enable` is declared, but the current module does not add `age-plugin-yubikey`. The package override is commented out in `modules/shared/secrets/default.nix`, so enabling the option alone does not configure a YubiKey identity. To use a YubiKey, add the plugin and the identity path through the agenix options.
-
-## Impermanence and secrets
-
-When `cattery.system.impermanence.enable` is set on NixOS, the module persists `/etc/ssh` and sets `age.identityPaths` to the copies under `/persistent/etc/ssh`. The host keys used by agenix then survive reboots. The home-manager impermanence module does the same for the user's `.ssh` directory. Decrypted secrets stay in the agenix runtime directory (normally `/run/agenix`); the impermanence modules do not copy them to the persistent volume. See [Impermanence](/impermanence) for the full path list.
-
 ```nix
-cattery = {
-  secrets.enable = true;
-  system.impermanence.enable = true;
-};
+# lib/secrets/default.nix
+{ inputs, ... }:
+{
+  enable = true;
+  secretsPath = "${inputs.my-secrets}";
+}
 ```
+
+The host directory names in your configuration must match the machine names in the
+secrets repository, because they select the `hosts/<host>` directory. After you push new
+secrets, run `nix flake update my-secrets` in the configuration repository.
+
+<!-- Source: /impermanence -->
 
 # Impermanence
 
-cattery has two impermanence modules. The NixOS module persists system paths; the home-manager module persists user state. Both wrap [nix-community/impermanence](https://github.com/nix-community/impermanence) and default to `/persistent`.
+With impermanence, the root file system starts empty on every boot and only the paths you
+list survive. cattery wraps
+[nix-community/impermanence](https://github.com/nix-community/impermanence) in
+`cattery.system.impermanence` for NixOS and for Home Manager, and stateful modules add
+their own paths to it.
+
+You need three parts:
+
+1. A root file system that resets, for example a Btrfs subvolume recreated in the initrd.
+2. A persistent volume mounted at `persistencePath`, `/persistent` by default.
+3. `cattery.system.impermanence.enable = true`.
 
 ## NixOS
 
@@ -1320,191 +1267,191 @@ cattery has two impermanence modules. The NixOS module persists system paths; th
 {
   cattery.system.impermanence = {
     enable = true;
-    directories = [
-      "/var/lib/my-service"
-    ];
-    files = [
-      "/etc/my-service.conf"
-    ];
+    directories = [ "/srv" "/etc/nixos" ];
+    files = [ "/etc/adjtime" ];
   };
 }
 ```
 
-`environment.persistence."/persistent"` gets these entries by default:
+| Option | Default | Description |
+|---|---|---|
+| `enable` | `false` | Sets `environment.persistence.<persistencePath>` |
+| `persistencePath` | `"/persistent"` | Mount point of the persistent volume |
+| `directories` | `[ ]` | Extra directories to persist, in the impermanence format |
+| `files` | `[ ]` | Extra files to persist |
+| `extraOptions` | `{ }` | Merged into `environment.persistence.<persistencePath>` with `lib.mkMerge` |
 
-| Path | Type |
+These paths are always persisted, with `hideMounts = true`:
+
+| Kind | Paths |
 |---|---|
-| `/var/log` | directory |
-| `/var/lib` | directory |
-| `/etc/NetworkManager/system-connections` | directory |
-| `/etc/ssh` | directory |
-| `/etc/machine-id` | file |
+| Directories | `/var/log`, `/var/lib`, `/etc/NetworkManager/system-connections`, `/etc/ssh` |
+| Files | `/etc/machine-id` |
 
-`directories` and `files` append to that list. `extraOptions` is merged into the same attribute set.
+Because `/etc/ssh` lives on the persistent volume, cattery sets `age.identityPaths` with
+`lib.mkDefault` to the persistent copies of the host's ed25519 and RSA keys. agenix can then
+decrypt [secrets](/secrets) after a reboot.
 
-The module also points `age.identityPaths` at the SSH host keys under `/persistent`, so agenix can decrypt host secrets after a reboot.
+`/etc/shadow` does not survive a reboot. Manage passwords declaratively, for example with
+`cattery.user.useSecretPasswordFile = true`, which reads the hash from the `shadow/<name>`
+secret and defaults `users.mutableUsers` to `false`.
 
-## home-manager
+## Btrfs rollback
+
+`cattery.system.fileSystems.btrfs.impermanence` recreates Btrfs subvolumes on every boot.
+For each entry, a service in the systemd initrd runs before `sysroot.mount`:
+
+1. Mounts the Btrfs file system on `tempDir`.
+2. Moves the current subvolume to `oldSubvolDir/<timestamp>` as a snapshot.
+3. Deletes archived snapshots older than 30 days.
+4. Creates an empty subvolume in its place.
+
+```nix
+{
+  boot.initrd.systemd.enable = true;
+
+  fileSystems = {
+    "/" = {
+      device = "/dev/disk/by-label/nixos";
+      fsType = "btrfs";
+      options = [ "subvol=root" "compress=zstd" ];
+    };
+    "/nix" = {
+      device = "/dev/disk/by-label/nixos";
+      fsType = "btrfs";
+      options = [ "subvol=nix" "compress=zstd" "noatime" ];
+    };
+    "/persistent" = {
+      device = "/dev/disk/by-label/nixos";
+      fsType = "btrfs";
+      options = [ "subvol=persistent" "compress=zstd" ];
+      neededForBoot = true;
+    };
+  };
+
+  cattery.system = {
+    # The attribute name is the subvolume to recreate.
+    fileSystems.btrfs.impermanence.root.device = "/dev/disk/by-label/nixos";
+    impermanence.enable = true;
+  };
+}
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `device` | required | Block device of the Btrfs file system |
+| `subvol` | the attribute name | Subvolume to recreate |
+| `oldSubvolDir` | `"old_<subvol>"` | Directory below the Btrfs root that holds the archived snapshots |
+| `tempDir` | `"/btrfs_<subvol>_tmp"` | Mount point used during the rollback |
+
+The service is declared under `boot.initrd.systemd`, so it needs the systemd initrd. Mark
+the persistent file system with `neededForBoot = true` so the bind mounts exist before
+services start. An archived snapshot is a quick way to recover a file you forgot to
+persist.
+
+## Home Manager
+
+The Home Manager side persists paths below the user's home directory:
 
 ```nix
 {
   cattery.system.impermanence = {
     enable = true;
-    xdg.userDirs.projects = null;
+    directories = [ "Projects" ".local/share/keyrings" ];
+    files = [ ".config/monitors.xml" ];
+    xdg.cache.full = true;
   };
 }
 ```
 
-The module only writes persistence entries when `home.persistence` exists. In a NixOS + home-manager setup, that happens when `impermanence.nixosModules.impermanence` and `home-manager.nixosModules.home-manager` are imported; `cattery.nixosModules.default` includes both. Don't import `impermanence.homeManagerModules.*` yourself. Standalone home-manager has no `home.persistence`, so the module does nothing.
-
-`directories` and `files` add paths on top of the defaults. `extraOptions` is merged into `home.persistence."/persistent"`.
-
-Default entries:
-
-| Path | Notes |
-|---|---|
-| `.ssh` | directory, mode `0700` |
-| `.pki` | directory, mode `0700` |
-| XDG user directories | Desktop, Documents, Downloads, Music, Pictures, Projects, Public, Templates, Videos |
-| `~/.cache` | only the listed entries unless `xdg.cache.full` is true |
-| `~/.config` | only the listed entries unless `xdg.config.full` is true |
-| `~/.local/share` | only the listed entries unless `xdg.data.full` is true |
-| `~/.local/state` | only the listed entries unless `xdg.state.full` is true |
-
-The module also points `age.identityPaths` at `.ssh/id_ed25519` and `.ssh/id_rsa` under `/persistent`.
-
-### XDG user directories
-
-`xdg.userDirs.enable` is `true` by default, and `xdg.userDirs.full` cannot be turned off. Every non-null XDG directory is persisted:
-
-```text
-Desktop
-Documents
-Downloads
-Music
-Pictures
-Projects
-Public
-Templates
-Videos
-```
-
-`Projects` comes from `xdg-user-dirs` 0.20 and Home Manager's `xdg.userDirs.projects`. To skip it:
-
-```nix
-{
-  cattery.system.impermanence.xdg.userDirs.projects = null;
-}
-```
-
-Null entries are filtered out before they reach impermanence. Setting the option to `null` also clears `XDG_PROJECTS_DIR`, so Home Manager stops creating `~/Projects`.
-
-### XDG cache, config, data, and state
-
-Each of `xdg.cache`, `xdg.config`, `xdg.data`, and `xdg.state` has:
+It only takes effect when Home Manager runs as a NixOS module next to the impermanence
+NixOS module, which the cattery NixOS bundle includes. On macOS and in standalone Home
+Manager the options exist but do nothing, so the same home configuration still evaluates.
 
 | Option | Default | Description |
 |---|---|---|
-| `enable` | `true` | Include this XDG base directory |
-| `full` | `false` | Persist the whole base directory |
-| `directories` | `[ ]` | Subdirectories to persist |
-| `files` | `[ ]` | Files to persist |
+| `enable` | `false` | Sets `home.persistence.<persistencePath>` |
+| `persistencePath` | `"/persistent"` | Must match the NixOS value |
+| `directories`, `files` | `[ ]` | Extra paths, relative to the home directory |
+| `xdg.userDirs.enable` | `true` | Persists the XDG user directories (Desktop, Documents, Downloads, and so on) |
+| `xdg.<dir>.enable` | `true` | For `cache`, `config`, `data`, and `state`: persist the entries that modules list |
+| `xdg.<dir>.full` | `false` | Persist the whole XDG directory instead of single entries |
+| `xdg.<dir>.directories`, `xdg.<dir>.files` | `[ ]` | Extra entries, relative to that XDG directory |
+| `extraOptions` | `{ }` | Merged into `home.persistence.<persistencePath>` |
 
-Without `full`, only the entries in `directories` and `files` are persisted.
+`~/.ssh` and `~/.pki` are always persisted, and `age.identityPaths` defaults to the
+persistent copies of `~/.ssh/id_ed25519` and `~/.ssh/id_rsa`. Entries are deduplicated
+before they reach impermanence, and directory modes are dropped. Set permissions on the
+persistent copies yourself.
+
+The Home Manager `room.server-mini`, and every room built on it, turns
+`xdg.userDirs.enable` off, since servers rarely need those directories.
+
+## The `persistence` option
+
+Modules that keep state have a `persistence` option, `true` by default. When it is on,
+the module adds its paths to `cattery.system.impermanence`. They are only used when
+impermanence itself is enabled. For example, `cli-apps.shell.atuin` persists its
+database:
+
+```nix
+# modules/home/cli-apps/shell/atuin/default.nix
+${namespace}.system.impermanence = lib.mkIf cfg.persistence {
+  xdg.data.directories = [ "atuin" ];
+};
+```
+
+Turn it off per module to let that state reset:
 
 ```nix
 {
-  cattery.system.impermanence = {
-    xdg = {
-      config.directories = [ "my-app" ];
-      data.files = [ "my-app/state.db" ];
-      cache.directories = [ "my-app/cache" ];
-    };
-  };
+  cattery.cli-apps.shell.atuin.persistence = false;
 }
 ```
 
-## BTRFS rollback
+When you write a module, add a `persistence` option for any state that should survive a
+reboot, and add the paths through `cattery.system.impermanence` rather than to
+`environment.persistence` or `home.persistence` directly.
 
-`cattery.system.fileSystems.btrfs.impermanence` runs in initrd. It snapshots the current subvolume, deletes it, creates a fresh one, then mounts root. Configure one entry per subvolume:
-
-```nix
-{
-  cattery.system.fileSystems.btrfs.impermanence."@home".device =
-    "/dev/disk/by-uuid/2f1dc58e-6d8a-4cb4-8247-b4e9acf39681";
-}
-```
-
-| Option | Default | Description |
-|---|---|---|
-| `device` | required | Block device containing the subvolume |
-| `subvol` | entry name | Subvolume to roll back |
-| `tempDir` | `/btrfs_<subvol>_tmp` | Temporary mount point |
-| `oldSubvolDir` | `old_<subvol>` | Where old snapshots are kept |
-
-Archives older than 30 days are deleted.
-
-## Secrets
-
-The NixOS module persists `/etc/ssh`; the home-manager module persists `.ssh`. Decrypted secrets stay in `/run/agenix` and are not copied to `/persistent`.
+<!-- Source: /contributing -->
 
 # Contributing
 
-cattery-modules follows [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow) with `main` as the trunk branch.
+cattery-modules lives at
+[github.com/nixcafe/cattery-modules](https://github.com/nixcafe/cattery-modules). It is a
+purr flake (`namespace = "cattery"`, `bundleModules = true`), so a new
+`modules/<platform>/<category>/<name>/default.nix` is picked up without being registered
+anywhere.
 
-## Development environment
+## Repository layout
 
-```bash
-git clone https://github.com/nixcafe/cattery-modules.git
-cd cattery-modules
-nix develop
+```text
+flake.nix          inputs, extraModules, and the purr mkFlake call
+modules/
+  nixos/           NixOS modules
+  darwin/          nix-darwin modules
+  shared/          modules imported by NixOS and nix-darwin
+  home/            Home Manager modules
+lib/
+  module/          mkDefaultEnabled
+  secrets/         agenix option builders
+  utils/           getRootDomain, escapeSystemdPath
+checks/
+  git-hooks/       nixfmt, deadnix, statix
+  unit-tests/      runs tests/unit
+  module-eval/     runs tests/integration
+shells/default/    dev shell with cattery-test and cattery-check-config
+tests/             runner, helpers, unit and integration suites
 ```
 
-The dev shell provides:
+## Module style
 
-| Tool | Purpose |
-|---|---|
-| `nixfmt` | Nix code formatter |
-| `deadnix` | Find dead or unused Nix code |
-| `statix` | Lint Nix files (`repeated_keys` disabled) |
-
-The shell hook installs the pre-commit hooks. If you use direnv, `direnv allow` loads the same shell.
-
-## Project structure
-
-```
-cattery-modules/
-├── flake.nix                  # Flake entrypoint using purr.lib.mkFlake
-├── modules/
-│   ├── nixos/                 # NixOS modules
-│   │   ├── room/              # Room profiles
-│   │   ├── services/          # Services (nginx, postgresql, ...)
-│   │   ├── desktop/           # Compositors, themes, display managers
-│   │   ├── apps/              # NixOS-side application modules
-│   │   ├── cli-apps/          # NixOS-side CLI modules
-│   │   ├── system/            # Boot, GPU, network, locale, file systems
-│   │   ├── security/          # PAM
-│   │   └── containers/        # Declarative NixOS containers
-│   ├── home/                  # home-manager modules
-│   │   ├── room/              # Home-manager room profiles
-│   │   ├── shared/            # Cross-platform home modules
-│   │   ├── nixos/             # NixOS-specific home modules
-│   │   └── darwin/            # Darwin-specific home modules
-│   ├── darwin/                # nix-darwin modules
-│   └── shared/                # Modules shared between module sets
-├── lib/
-│   ├── module/                # mkDefaultEnabled, mkDefaultDisabled
-│   ├── secrets/               # agenix helper functions
-│   └── utils/                 # General utilities
-├── shells/                    # Dev shell definition
-└── checks/                    # git-hooks and module-eval checks
-```
-
-## Module conventions
-
-Most modules follow this shape:
+Modules follow the nixpkgs style. Each one declares `options.${namespace}.<path>` and a
+`config` guarded by `lib.mkIf cfg.enable`. There are no module generators or wrapper
+builders, so write both blocks out:
 
 ```nix
+# modules/home/cli-apps/tool/example/default.nix
 {
   config,
   lib,
@@ -1513,94 +1460,146 @@ Most modules follow this shape:
   ...
 }:
 let
-  cfg = config.${namespace}.my-module;
+  cfg = config.${namespace}.cli-apps.tool.example;
 in
 {
-  options.${namespace}.my-module = {
-    enable = lib.mkEnableOption "my module";
-    # ... other options
+  options.${namespace}.cli-apps.tool.example = {
+    enable = lib.mkEnableOption "the example tool";
+    persistence = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Whether to persist the state of this module with impermanence.";
+    };
+    extraOptions = lib.mkOption {
+      type = lib.types.attrs;
+      default = { };
+      description = "Additional options merged into `programs.example`.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
-    # ... implementation
+    programs.example = lib.mkMerge [
+      { enable = true; }
+      cfg.extraOptions
+    ];
+
+    ${namespace}.system.impermanence = lib.mkIf cfg.persistence {
+      xdg.data.directories = [ "example" ];
+    };
   };
 }
 ```
 
-### Key conventions
+* Enable options use `lib.mkEnableOption "<noun phrase>"`. It adds "Whether to enable"
+  and the final period itself, so pass a bare phrase such as `"the GnuPG agent"`.
+* Any other boolean, including an enable option that defaults to `true`, uses
+  `lib.mkOption` with `type = lib.types.bool` and a description that starts with
+  "Whether to". Do not extend `mkEnableOption` with `// { ... }`.
+* `extraOptions` is merged with `lib.mkMerge [ { ... } cfg.extraOptions ]`, never with
+  `//`. Use `lib.recursiveUpdate` only for plain data, such as the input of
+  `pkgs.formats`.
+* `persistence` defaults to `true` and adds paths through `cattery.system.impermanence`.
+* Rooms turn modules on with `lib.${namespace}.module.mkDefaultEnabled` or
+  `lib.mkDefault`. In Home Manager rooms, mark platform-specific members with a
+  `# Linux only` or `# Darwin only` comment.
+* Home Manager modules for one platform guard their `config` with
+  `pkgs.stdenv.hostPlatform.isLinux` or `isDarwin`. Do not use the short
+  `pkgs.stdenv.isLinux`, which prints deprecation warnings.
 
-* **Namespace**: Use `${namespace}`. The flake sets it to `cattery`.
-* **Enable option**: Most modules have an `enable` option.
-* **extraOptions**: Many modules expose `extraOptions = mkOption { type = attrs; default = { }; }` and merge it into the underlying options.
-* **persistence**: Many home-manager modules that write state have a `persistence` option, default `true`.
-* **Platform checks**: Use `purr.meta.isLinux` and `purr.meta.isDarwin` for platform-specific code.
-* **Rooms**: Use `mkDefaultEnabled` from `lib.cattery.module` for sub-module enables.
+### Option descriptions
 
-## Branch naming
+Every public option needs a description. `tests/integration/test-options.nix` walks the
+evaluated NixOS, nix-darwin, and Home Manager options, including submodule options, and
+fails on any public option without one.
 
-| Prefix | Purpose |
+* Write short factual phrases that end with a period.
+* Refer to options with `` {option}`...` ``, files with `` {file}`...` ``, commands with
+  `` {command}`...` ``, and man pages with `` {manpage}`...` ``.
+* Keep descriptions and comments in plain ASCII prose without semicolons, em or en
+  dashes, or curly quotes, and do not mention counts that go stale.
+* When a test asserts a description, update the expected string in the same change.
+
+### The `system` argument
+
+cattery uses two tiers:
+
+| Where | How to get the system |
 |---|---|
-| `feat/` | New features or modules |
-| `fix/` | Bug fixes |
-| `chore/` | Maintenance and dependency updates |
-| `docs/` | Documentation |
+| `checks/`, `shells/` | Take `system` as a function argument. purr passes it, for example `inputs.git-hooks.lib.${system}` |
+| `modules/` | Never take `system`. Read `pkgs.stdenv.hostPlatform.system`, for example `inputs.agenix.packages.${pkgs.stdenv.hostPlatform.system}.default` |
 
-## Workflow
+### nix-darwin options
 
-1. Create a branch from `main`.
+nix-darwin cannot run on Linux, so check every nix-darwin option name and type against
+the locked `darwin` input in the Nix store, and assert the evaluated values in
+`tests/integration/test-darwin.nix`. The integration suites evaluate `aarch64-darwin`
+configurations from Linux.
 
-2. Make changes.
+## Development shell
 
-3. Test locally:
+```bash
+nix develop
+```
 
-   ```bash
-   nix flake check     # lint and evaluate all 262 modules
-   nix fmt             # format all files
-   ```
+The shell installs the pre-commit hooks and provides `nixfmt`, `deadnix`, `statix`, `jq`,
+and two helpers:
 
-4. Optionally test on a real machine:
+| Command | Purpose |
+|---|---|
+| `cattery-test [pattern]` | Runs `tests/run-tests.sh` from anywhere in the checkout. Prints one PASS or FAIL line per test. The pattern is a `grep -E` over `file :: group :: test` |
+| `cattery-check-config <flake-dir>` | Prints the `drvPath` of every system, home, and image of a flake that uses cattery, as sorted JSON |
 
-   ```bash
-   nixos-rebuild test --flake .#myhost
-   home-manager switch --flake .#alice
-   ```
+`cattery-check-config` evaluates the consumer flake with
+`--override-input cattery-modules path:<checkout>` and `--no-write-lock-file`, so the
+consumer's `flake.lock` stays untouched. Run it before and after a change to see which
+hosts and homes it affects:
 
-5. Push the branch and open a pull request against `main`.
+```bash
+cattery-check-config ~/nix-config > before.json
+# make the change
+cattery-check-config ~/nix-config --diff before.json > after.json
+```
 
-6. Get at least one review approval.
+## Tests and checks
 
-7. On merge to `main`, FlakeHub publishes a new rolling release.
+```bash
+nix flake check                  # git-hooks, unit-tests, and module-eval
+./tests/run-tests.sh 'darwin'    # live per-test output with a filter
+nix fmt                          # nixfmt-tree over the repository
+```
 
-## CI
+| Check | Contents |
+|---|---|
+| `checks.<system>.git-hooks` | `nixfmt`, `deadnix`, and `statix` |
+| `checks.<system>.unit-tests` | `tests/unit/test-*.nix`, the `lib.cattery` helpers |
+| `checks.<system>.module-eval` | `tests/integration/test-*.nix`, real NixOS, nix-darwin, and Home Manager evaluations of the exported `default` bundles, with and without purr |
 
-Pull requests to `main` run `nix flake check`. The check includes:
+New `test-*.nix` files are found automatically. Put fixtures under `tests/fixtures`.
 
-* **nixfmt**: format check
-* **deadnix**: dead code check
-* **statix**: lint check
-* **module-eval**: import and call check for all 262 module files
+### Linting
 
-A push to `main` triggers the FlakeHub workflow, which publishes a rolling release at `nixcafe/cattery-modules`.
+`statix.toml` sets `disabled = []`, so every lint is on, including `repeated_keys`. Group
+sibling attributes instead of repeating a prefix:
 
-## Adding a module
+```nix
+xdg = {
+  cache.directories = [ "example" ];
+  data.directories = [ "example" ];
+};
+```
 
-1. Create the module file in the appropriate directory:
-   * NixOS: `modules/nixos/<category>/<name>/default.nix`
-   * Shared between module sets: `modules/shared/<category>/<name>/default.nix`
-   * Cross-platform home-manager: `modules/home/shared/<category>/<name>/default.nix`
-   * NixOS-specific home-manager: `modules/home/nixos/<category>/<name>/default.nix`
-   * Darwin-specific home-manager: `modules/home/darwin/<category>/<name>/default.nix`
+`deadnix -L` skips unused lambda arguments that the pre-commit hook still rejects, so run
+plain `deadnix --fail .` as well.
 
-2. Add `enable` and any module-specific options. Add `extraOptions` when the module wraps a NixOS or home-manager option set.
+## Pull requests
 
-3. If the module needs secrets, add a companion `secrets/default.nix` and use `mkAppSecretsOption` or `mkHomeAppSecretsOption` from `lib.cattery.secrets`.
+1. Branch from `main` with a `feat/`, `fix/`, `chore/`, or `docs/` prefix.
+2. Write code, comments, and commit messages in English.
+3. Run `nix fmt` and `nix flake check`. Test configuration changes on a real machine with
+   `nixos-rebuild test`, `home-manager switch`, or `darwin-rebuild switch`.
+4. Open a pull request against `main`. CI runs `nix flake check`, and every push to
+   `main` publishes a rolling release to FlakeHub.
 
-4. Add the module to a room when appropriate. Use `mkDefaultEnabled` for sub-module enables.
-
-5. Run `nix flake check` and `nix fmt`.
-
-## Branch protection
-
-* Pull request reviews are required (at least one approval).
-* Status checks must pass before merging.
-* Stale reviews are dismissed when new commits are pushed.
+Documentation changes for this site go to
+[nixcafe/nixcafe-docs](https://github.com/nixcafe/nixcafe-docs) under
+`apps/cattery-modules`.
