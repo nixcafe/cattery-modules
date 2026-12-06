@@ -30,7 +30,7 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "root";
-    mode = "0644";
+    mode = "0400";
   };
 
   config = lib.mkIf (cfg.enable && cfgParent.useWizard) {

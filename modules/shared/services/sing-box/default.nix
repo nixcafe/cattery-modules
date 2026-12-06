@@ -16,10 +16,42 @@ let
   configFile = "/etc/sing-box/config.json";
   logFile = "/var/log/sing-box.log";
 
+  hasSettings = config.services.sing-box.settings != { };
+
   secretConfigScript = pkgs.writeShellScript "sing-box-secret-config" ''
+    set -eu
     if [ -f "${configFile}" ]; then
-      cp -f ${configFile} /run/sing-box/config.json
+      install -T -m 0400 -o "$(stat -Lc %u "$RUNTIME_DIRECTORY")" -g "$(stat -Lc %g "$RUNTIME_DIRECTORY")" \
+        "${configFile}" "$RUNTIME_DIRECTORY/config.json"
+    ${lib.optionalString (!hasSettings) ''
+      else
+        rm -f "$RUNTIME_DIRECTORY/config.json"
+    ''}
     fi
+
+    ${lib.optionalString (!hasSettings) ''
+      # Keep the other config files available when sing-box reads the runtime directory.
+      for file in "$RUNTIME_DIRECTORY"/*.json; do
+        if [ -L "$file" ] && [ ! -f "$file" ]; then
+          rm -f "$file"
+        fi
+      done
+      for file in "$CONFIGURATION_DIRECTORY"/*.json; do
+        if [ -f "$file" ] && [ "$file" != "$CONFIGURATION_DIRECTORY/config.json" ]; then
+          ln -sfnT "$file" "$RUNTIME_DIRECTORY/''${file##*/}"
+        fi
+      done
+    ''}
+  '';
+
+  # Without settings, retain the upstream config directory unless a secret is staged.
+  startScript = pkgs.writeShellScript "sing-box-start" ''
+    set -eu
+    config_dir="$CONFIGURATION_DIRECTORY"
+    if [ -f "$RUNTIME_DIRECTORY/config.json" ]; then
+      config_dir="$RUNTIME_DIRECTORY"
+    fi
+    exec ${lib.getExe config.services.sing-box.package} -D "$STATE_DIRECTORY" -C "$config_dir" run
   '';
 
   # Whether a settings value holds a `_secret` reference.
@@ -64,6 +96,20 @@ in
         systemd.services.sing-box = {
           # Prefer the config file installed from the secrets.
           serviceConfig = {
+            # Refresh the copy before reloading a config that normally lives in /etc.
+            ExecReload = lib.mkIf (!hasSettings) (
+              lib.mkDefault [
+                ""
+                "+${secretConfigScript}"
+                "${lib.getExe' pkgs.coreutils "kill"} -HUP $MAINPID"
+              ]
+            );
+            ExecStart = lib.mkIf (!hasSettings) (
+              lib.mkOverride 99 [
+                ""
+                "${startScript}"
+              ]
+            );
             ExecStartPre = lib.mkAfter [
               "+${secretConfigScript}"
             ];

@@ -36,7 +36,8 @@ in
       user = config.${namespace}.user.name;
     };
     buildTargetPath = name: files.${name}.path;
-    owner = "cloudflared";
+    # systemd reads `credentialsFile` as root through `LoadCredential=`.
+    owner = "root";
     mode = "0400";
   };
 

@@ -2,11 +2,13 @@
   config,
   lib,
   namespace,
+  options,
   purr ? { },
   ...
 }:
 let
   host = purr.meta.host or "localhost";
+  isDarwin = purr.meta.isDarwin or false;
   inherit (lib) mkAfter;
   inherit (lib.${namespace}.secrets) mkAppSecretsOption;
   inherit (config.${namespace}.secrets) files;
@@ -33,10 +35,15 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "root";
-    mode = "0444";
+    group = if isDarwin then "admin" else "nix-secrets";
+    mode = "0440";
   };
 
   config = lib.mkIf cfg.enable {
+    users.groups.nix-secrets = lib.mkIf (!isDarwin) {
+      members = lib.mkIf (options ? ${namespace}.user.name) [ config.${namespace}.user.name ];
+    };
+
     ${namespace}.secrets = cfg.secretMappingFiles;
     # Installed below `/etc/nix` by default.
     environment.etc = lib.mkIf cfg.etc.enable cfg.etc.files;

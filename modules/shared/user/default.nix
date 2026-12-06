@@ -207,7 +207,7 @@ in
       });
 
       ${namespace}.secrets.hosts.global.files = optionalAttrs cfg.useSecretPasswordFile {
-        ${shadowPath}.mode = "0440";
+        ${shadowPath}.mode = "0400";
       };
     })
   ];

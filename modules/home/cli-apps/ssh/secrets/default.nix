@@ -25,8 +25,7 @@ in
       user = config.${namespace}.user.name;
     };
     buildTargetPath = name: files.${name}.path;
-    # Read-only
-    mode = "0444";
+    mode = "0400";
   };
 
   config = lib.mkIf cfg.enable {

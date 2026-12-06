@@ -53,7 +53,7 @@ let
             group = mkOption {
               type = types.str;
               default = users.${config.owner}.group or "0";
-              description = "Group that owns the decrypted secret file.";
+              description = "Group that owns the decrypted secret file. Defaults to the owner's primary group or GID 0.";
             };
           };
       }

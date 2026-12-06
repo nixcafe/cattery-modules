@@ -201,7 +201,7 @@ mkSuite {
     (test "hands the secret to agenix" (
       assertSubset secrets.config.age.secrets.${sshSecret} {
         file = "/home/cat/agenix/${sshSecret}.age";
-        mode = "0444";
+        mode = "0400";
       }
     ))
     (test "includes the decrypted file in the ssh config" (
