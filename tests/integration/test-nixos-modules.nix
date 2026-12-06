@@ -92,6 +92,85 @@ let
     ];
   };
   nginxSecret = "hosts/cattery-nixos/global/nginx/conf.d/site.conf";
+
+  serviceSecrets =
+    (evalNixos {
+      modules = [
+        {
+          users = {
+            groups.config-readers = { };
+            users.config-owner = {
+              isSystemUser = true;
+              group = "config-readers";
+            };
+          };
+          ${namespace} = {
+            secrets.enable = true;
+            cli-apps.ssh.knownHostsFileNames = [ "known_hosts" ];
+            services = {
+              acme = {
+                enable = true;
+                email = "admin@example.org";
+                certs = {
+                  "example.org" = { };
+                  "www.example.org" = { };
+                  "example.net".environmentFile = "/run/acme/custom.env";
+                };
+              };
+              nginx = {
+                enable = true;
+                secrets = {
+                  owner = "config-owner";
+                  configNames = [ "site.conf" ];
+                  etc.useSymlink = false;
+                };
+              };
+              nfs = {
+                enable = true;
+                useWizard = true;
+              };
+              samba = {
+                enable = true;
+                useWizard = true;
+              };
+              sanoid = {
+                enable = true;
+                useWizard = true;
+              };
+              vaultwarden.enable = true;
+            };
+          };
+        }
+      ];
+    }).config;
+  permissionOf =
+    name:
+    builtins.intersectAttrs {
+      owner = null;
+      mode = null;
+    } serviceSecrets.age.secrets.${name};
+
+  credentialSecrets =
+    (evalNixos {
+      modules = [
+        {
+          ${namespace} = {
+            secrets.enable = true;
+            services = {
+              cloudflared = {
+                enable = true;
+                tunnels.test = { };
+              };
+              gitea-actions-runner = {
+                enable = true;
+                url = "https://forge.example.com";
+                instances.test = { };
+              };
+            };
+          };
+        }
+      ];
+    }).config.age.secrets;
 in
 mkSuite {
   evaluation = [
@@ -165,7 +244,7 @@ mkSuite {
         file = "/home/cat/agenix/${nginxSecret}.age";
         owner = "nginx";
         group = "nginx";
-        mode = "0440";
+        mode = "0400";
       }
     ))
     (test "links the decrypted secret into etc" (
@@ -173,6 +252,62 @@ mkSuite {
     ))
     (test "installs the agenix CLI" (
       assertTrue (builtins.elem "agenix" (map lib.getName nginx.config.environment.systemPackages))
+    ))
+    (test "resolves the decrypted group from the overridden owner's primary group" (
+      assertSubset serviceSecrets.age.secrets.${nginxSecret} {
+        owner = "config-owner";
+        group = "config-readers";
+      }
+    ))
+    (test "keeps copy mode with the configured owner and native etc group default" (
+      assertSubset serviceSecrets.environment.etc."nginx/conf.d/site.conf" {
+        user = "config-owner";
+        group = "+0";
+        mode = "0400";
+      }
+    ))
+    (test "maps only the default ACME environment files" (
+      assertEq serviceSecrets.${namespace}.services.acme.secrets.configNames [ "example.org.env" ]
+    ))
+    (test "uses root-only permissions for environment files and server config" (
+      assertEq
+        (map permissionOf [
+          "shared/global/acme/env/example.org.env"
+          "hosts/cattery-nixos/global/vaultwarden/vaultwarden.env"
+          "hosts/cattery-nixos/global/nfs/exports"
+          "hosts/cattery-nixos/global/samba/smb.conf"
+        ])
+        (
+          lib.replicate 4 {
+            owner = "root";
+            mode = "0400";
+          }
+        )
+    ))
+    (test "keeps Sanoid config and system SSH known_hosts readable" (
+      assertEq
+        (map permissionOf [
+          "hosts/cattery-nixos/global/sanoid/sanoid.conf"
+          "shared/global/ssh/known_hosts"
+        ])
+        (
+          lib.replicate 2 {
+            owner = "root";
+            mode = "0444";
+          }
+        )
+    ))
+    (test "owns the cloudflared credentials as root" (
+      assertSubset credentialSecrets."shared/global/cloudflared/credentials/test.json" {
+        owner = "root";
+        group = "root";
+      }
+    ))
+    (test "owns the Gitea Actions runner token file as root" (
+      assertSubset credentialSecrets."hosts/cattery-nixos/global/gitea-runner/env/test.env" {
+        owner = "root";
+        group = "root";
+      }
     ))
   ];
 }

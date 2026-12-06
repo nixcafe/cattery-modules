@@ -25,7 +25,7 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "nginx";
-    mode = "0440";
+    mode = "0400";
   };
 
   config = lib.mkIf cfg.enable {

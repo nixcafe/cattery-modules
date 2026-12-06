@@ -168,7 +168,7 @@ mkSuite {
     (test "registers the shadow secret with agenix" (
       assertSubset secretPassword.config.age.secrets."hosts/cattery-nixos/global/shadow/cat" {
         file = "/home/cat/agenix/hosts/cattery-nixos/global/shadow/cat.age";
-        mode = "0440";
+        mode = "0400";
         owner = "root";
       }
     ))

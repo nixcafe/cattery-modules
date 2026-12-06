@@ -30,6 +30,21 @@ let
 
   plain = evalDarwin { modules = [ withShell ]; };
 
+  secretHost =
+    (evalDarwin {
+      modules = [
+        {
+          ${namespace} = {
+            nix.secrets.enable = true;
+            secrets = {
+              enable = true;
+              hosts.global.files.token = { };
+            };
+          };
+        }
+      ];
+    }).config;
+
   basis = evalDarwin {
     modules = [ { ${namespace}.room.basis.enable = true; } ];
   };
@@ -600,6 +615,30 @@ mkSuite {
   ];
 
   nix = [
+    (test "uses the admin group for the encrypted Nix include" (
+      assertSubset secretHost.age.secrets."hosts/cattery-darwin/global/nix/encrypted.conf" {
+        owner = "root";
+        group = "admin";
+        mode = "0440";
+      }
+    ))
+    (test "keeps the encrypted Nix include symlink and skips the Linux group" (
+      assertEq
+        [
+          secretHost.environment.etc."nix/encrypted.conf".source
+          (secretHost.users.groups ? nix-secrets)
+        ]
+        [
+          "${secretHost.age.secretsDir}/hosts/cattery-darwin/global/nix/encrypted.conf"
+          false
+        ]
+    ))
+    (test "uses GID zero for a root secret without a configured group" (
+      assertSubset secretHost.age.secrets."hosts/cattery-darwin/global/token" {
+        owner = "root";
+        group = "0";
+      }
+    ))
     (test "collects garbage weekly through launchd" (
       assertSubset cfg.nix.gc {
         automatic = true;

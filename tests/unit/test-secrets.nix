@@ -150,7 +150,7 @@ mkSuite {
           target = "/secrets/demo/a.conf";
           mode = "0400";
           owner = "svc";
-          group = "svc";
+          group = null;
         }
     ))
   ];
@@ -161,7 +161,7 @@ mkSuite {
         enable = true;
         scope = "hosts-global";
         owner = "root";
-        group = "root";
+        group = null;
         mode = "0400";
         configNames = [ "app.conf" ];
       }
@@ -192,7 +192,7 @@ mkSuite {
         source = "nginx/conf.d/cert.pem";
         target = "/run/agenix/hosts/box/global/nginx/conf.d/cert.pem";
         owner = "nginx";
-        group = "nginx";
+        group = null;
         mode = "0440";
       }
     ))
@@ -202,12 +202,10 @@ mkSuite {
           "nginx/conf.d/app.conf" = {
             mode = "0440";
             owner = "nginx";
-            group = "nginx";
           };
           "nginx/conf.d/cert.pem" = {
             mode = "0440";
             owner = "nginx";
-            group = "nginx";
           };
         };
       }
@@ -216,8 +214,7 @@ mkSuite {
       assertEq (system { scope = "hosts-user"; } [ ]).secretMappingFiles {
         hosts.users.cat.files."demo/app.conf" = {
           mode = "0400";
-          owner = "root";
-          group = "root";
+          owner = "cat";
         };
       }
     ))
@@ -232,7 +229,6 @@ mkSuite {
         "demo/app.conf" = {
           source = "/run/agenix/hosts/box/global/demo/app.conf";
           mode = "0400";
-          group = "root";
           user = "root";
         };
       }
@@ -248,7 +244,7 @@ mkSuite {
         { user = "svc"; }
     ))
     (test "copied etc files use the owner set on the app" (
-      assertSubset
+      assertEq
         (system { } [
           {
             etc.useSymlink = false;
@@ -256,18 +252,63 @@ mkSuite {
           }
         ]).etc.files."demo/app.conf"
         {
+          source = "/run/agenix/hosts/box/global/demo/app.conf";
+          mode = "0400";
           user = "svc";
-          group = "root";
         }
     ))
     (test "mapping files follow a scope set by the user" (
       assertEq (system { } [ { scope = "shared-user"; } ]).secretMappingFiles {
         shared.users.cat.files."demo/app.conf" = {
           mode = "0400";
-          owner = "root";
-          group = "root";
+          owner = "cat";
         };
       }
+    ))
+    (test "honors an explicit owner in a user scope" (
+      assertEq
+        (system { owner = "root"; } [
+          {
+            scope = "hosts-user";
+          }
+        ]).files."app.conf".owner
+        "root"
+    ))
+    (test "passes explicit group overrides to agenix and copied etc files" (
+      let
+        app = system { group = "readers"; } [
+          {
+            owner = "svc";
+            etc.useSymlink = false;
+            configNames = [
+              "app.conf"
+              "other.conf"
+            ];
+            files."other.conf".group = "other";
+          }
+        ];
+      in
+      assertEq
+        (map
+          (name: [
+            app.secretMappingFiles.hosts.global.files."${name}".group
+            app.etc.files."${name}".group
+          ])
+          [
+            "demo/app.conf"
+            "demo/other.conf"
+          ]
+        )
+        [
+          [
+            "readers"
+            "readers"
+          ]
+          [
+            "other"
+            "other"
+          ]
+        ]
     ))
     (test "secretMappingFiles is internal" (
       assertSubset (optionOf secrets.mkAppSecretsOption).secretMappingFiles {

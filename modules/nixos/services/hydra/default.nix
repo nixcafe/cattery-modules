@@ -8,6 +8,8 @@ let
   inherit (lib) mkOption types;
 
   cfg = config.${namespace}.services.hydra;
+  nixSecrets = config.${namespace}.nix.secrets or { };
+  nixAccess.serviceConfig.SupplementaryGroups = [ nixSecrets.group ];
 in
 {
   options.${namespace}.services.hydra = with types; {
@@ -99,6 +101,19 @@ in
     networking.firewall = lib.mkIf cfg.openFirewall {
       allowedTCPPorts = [ cfg.port ];
     };
+
+    # The Perl services also load Nix through Hydra's Nix bindings.
+    systemd.services =
+      lib.mkIf ((nixSecrets.enable or false) && nixSecrets.group != null && nixSecrets.group != "wheel")
+        {
+          hydra-init = nixAccess;
+          hydra-server = nixAccess;
+          hydra-queue-runner = nixAccess;
+          hydra-evaluator = nixAccess;
+          hydra-update-gc-roots = nixAccess;
+          hydra-send-stats = nixAccess;
+          hydra-notify = nixAccess;
+        };
 
     services.hydra = lib.mkMerge [
       (

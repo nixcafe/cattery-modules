@@ -51,8 +51,13 @@ let
           };
           autoMountOpts = mkOption {
             type = str;
-            default = "x-systemd.automount,noauto,x-systemd.idle-timeout=60,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
+            default = "x-systemd.automount,noauto,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
             description = "systemd automount options that keep the mount from hanging when the server is unreachable.";
+          };
+          idleTimeout = mkOption {
+            type = nullOr str;
+            default = null;
+            description = "Idle time before systemd unmounts the WebDAV mount, for example `60s`.";
           };
           extraOptions = mkOption {
             type = listOf str;
@@ -70,7 +75,10 @@ let
       nameValuePair value2.mountPoint {
         device = "${value.url}${value2.path}";
         fsType = "davfs";
-        options = [ value2.autoMountOpts ] ++ value2.extraOptions;
+        options =
+          lib.filter (option: option != "") (lib.splitString "," value2.autoMountOpts)
+          ++ lib.optional (value2.idleTimeout != null) "x-systemd.idle-timeout=${value2.idleTimeout}"
+          ++ value2.extraOptions;
       }
     ) value.mounts);
 in

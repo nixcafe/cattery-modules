@@ -12,8 +12,10 @@ let
 
   # Installs the full config from the secret over the declarative settings.
   secretConfigScript = pkgs.writeShellScript "adguardhome-secret-config" ''
+    set -eu
     if [ -f "/etc/adguardhome/AdGuardHome.yaml" ]; then
       install -m 600 /etc/adguardhome/AdGuardHome.yaml "$STATE_DIRECTORY/AdGuardHome.yaml"
+      chown --reference="$STATE_DIRECTORY" "$STATE_DIRECTORY/AdGuardHome.yaml"
     fi
   '';
 in

@@ -30,7 +30,8 @@ in
       user = config.${namespace}.user.name;
     };
     buildTargetPath = name: files.${name}.path;
-    owner = "vaultwarden";
+    # systemd reads EnvironmentFile= as root.
+    owner = "root";
     mode = "0400";
   };
 

@@ -9,6 +9,7 @@ let
   inherit (lib) mkEnableOption mkOption types;
 
   cfg = config.${namespace}.services.hydra-builder;
+  nixSecrets = config.${namespace}.nix.secrets or { };
 in
 {
   options.${namespace}.services.hydra-builder = {
@@ -84,6 +85,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    systemd.services.hydra-builder.serviceConfig.SupplementaryGroups =
+      lib.mkIf ((nixSecrets.enable or false) && nixSecrets.group != null && nixSecrets.group != "wheel")
+        [
+          nixSecrets.group
+        ];
+
     services.hydra-builder = lib.mkMerge [
       {
         enable = true;

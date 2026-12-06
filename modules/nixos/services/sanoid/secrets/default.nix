@@ -30,6 +30,7 @@ in
     };
     buildTargetPath = name: files.${name}.path;
     owner = "root";
+    # Upstream sanoid.service uses DynamicUser=true with --configdir /etc/sanoid.
     mode = "0444";
   };
 

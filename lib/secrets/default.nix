@@ -92,9 +92,13 @@ let
         description = "Owner of the files.";
       };
       group = mkOption {
-        type = types.str;
+        type = types.nullOr types.str;
         default = group;
-        description = "Group of the files.";
+        description = ''
+          Group of the files. With null, decrypted secrets use the owner's
+          primary group or GID 0, and copied files use the platform's
+          {option}`environment.etc` default.
+        '';
       };
     };
 
@@ -176,6 +180,7 @@ let
       readOnly = true;
       internal = true;
       visible = false;
+      description = "Generated secret file definitions for the selected scope.";
     };
 
   # Options of a secret file submodule below `cattery.secrets.{hosts,shared}`.
@@ -286,9 +291,9 @@ let
       source,
       buildTarget ? (source: source),
       owner ? "root",
-      group ? owner,
+      group ? null,
       mode ? "0400", # Read-only
-      description ? "",
+      description ? "Mapped secret file path.",
       ...
     }:
     types.submodule (
@@ -316,7 +321,7 @@ let
       source,
       buildTarget ? (source: source),
       mode ? "0400", # Read-only
-      description ? "",
+      description ? "Mapped secret file path.",
       ...
     }:
     types.submodule (
@@ -346,8 +351,8 @@ let
       scope ? "hosts-global",
       currentInfo,
       buildTargetPath ? (sourcePath: sourcePath),
-      owner ? "root",
-      group ? owner,
+      owner ? null,
+      group ? null,
       mode ? "0400", # Read-only
       ...
     }:
@@ -378,7 +383,16 @@ let
                   }
                 );
             }
-            // ownershipOptions { inherit owner group; }
+            // ownershipOptions {
+              inherit group;
+              owner =
+                if owner != null then
+                  owner
+                else if config.scope == "hosts-user" || config.scope == "shared-user" then
+                  currentInfo.user or "root"
+                else
+                  "root";
+            }
             // {
               etc = {
                 enable = mkOption {
@@ -403,8 +417,11 @@ let
                       source = item.target;
                     }
                     // optionalAttrs (!config.etc.useSymlink) {
-                      inherit (item) mode group;
+                      inherit (item) mode;
                       user = item.owner;
+                    }
+                    // optionalAttrs (!config.etc.useSymlink && item.group != null) {
+                      inherit (item) group;
                     };
                   }) config.files;
                   readOnly = true;
@@ -413,7 +430,9 @@ let
               };
               secretMappingFiles = secretMappingFilesOption {
                 inherit config currentInfo;
-                fileSettings = item: { inherit (item) mode owner group; };
+                fileSettings =
+                  item:
+                  { inherit (item) mode owner; } // optionalAttrs (item.group != null) { inherit (item) group; };
               };
             };
         }

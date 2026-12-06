@@ -54,7 +54,12 @@ let
         autoMountOpts = mkOption {
           type = str;
           description = "systemd automount options that keep the mount from hanging when the server is unreachable.";
-          default = "x-systemd.automount,noauto,x-systemd.idle-timeout=60,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
+          default = "x-systemd.automount,noauto,x-systemd.device-timeout=5s,x-systemd.mount-timeout=5s";
+        };
+        idleTimeout = mkOption {
+          type = nullOr str;
+          default = null;
+          description = "Idle time before systemd unmounts the share, for example `60s`.";
         };
         secretsPath = mkOption {
           type = path;
@@ -76,10 +81,15 @@ let
       nameValuePair "/mnt/${name2}" {
         device = "//${value.hostUrl}/${name2}";
         fsType = "cifs";
-        options = [
-          "${value2.autoMountOpts},credentials=${value2.secretsPath},uid=${toString value2.uid},gid=${toString value2.gid}"
-        ]
-        ++ value2.extraOptions;
+        options =
+          lib.filter (option: option != "") (lib.splitString "," value2.autoMountOpts)
+          ++ lib.optional (value2.idleTimeout != null) "x-systemd.idle-timeout=${value2.idleTimeout}"
+          ++ [
+            "credentials=${value2.secretsPath}"
+            "uid=${toString value2.uid}"
+            "gid=${toString value2.gid}"
+          ]
+          ++ value2.extraOptions;
       }
     ) value.binds);
 in

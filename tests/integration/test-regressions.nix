@@ -27,6 +27,68 @@ let
   hasPackage = name: packages: builtins.elem name (packageNames packages);
 
   nixosWith = settings: (evalNixos { modules = [ { ${namespace} = settings; } ]; }).config;
+
+  hydraWith =
+    secrets:
+    nixosWith {
+      secrets.enable = secrets.enable;
+      nix.secrets = secrets;
+      services = {
+        hydra = {
+          enable = true;
+          hydraURL = "https://hydra.example.org";
+          notificationSender = "hydra@example.org";
+        };
+        hydra-builder = {
+          enable = true;
+          queueRunnerAddr = "http://localhost:50051";
+        };
+      };
+    };
+  hydra = hydraWith { enable = true; };
+  hydraGroups = cfg: unit: cfg.systemd.services.${unit}.serviceConfig.SupplementaryGroups or [ ];
+
+  minimalNixSecrets =
+    (evalNixos {
+      bundle = [
+        self.nixosModules.nix
+        self.nixosModules.secrets
+        inputs.agenix.nixosModules.default
+      ];
+      modules = [
+        {
+          ${namespace} = {
+            nix.secrets.enable = true;
+            secrets = {
+              enable = true;
+              secretsPath = "/keys";
+            };
+          };
+        }
+      ];
+    }).config;
+
+  singBoxWith =
+    settings:
+    nixosWith {
+      secrets.enable = true;
+      services.sing-box = {
+        inherit settings;
+        enable = true;
+      };
+    };
+  singBoxSecretOnly = singBoxWith { };
+  singBoxWithSettings = singBoxWith { log.level = "info"; };
+  singBoxUnit = cfg: cfg.systemd.services.sing-box.serviceConfig;
+
+  adguard = nixosWith {
+    secrets.enable = true;
+    services.adguardhome = {
+      enable = true;
+      useWizard = true;
+    };
+  };
+
   homeWith =
     args: modules:
     evalHome (
@@ -58,6 +120,82 @@ let
       publish.enable = false;
     };
   };
+
+  networkMounts =
+    (nixosWith {
+      system.fileSystems = {
+        samba = {
+          enable = true;
+          client.server = {
+            hostUrl = "samba.example.com";
+            binds = {
+              samba-default = { };
+              samba-idle.idleTimeout = "2min";
+              samba-manual = {
+                autoMountOpts = "";
+                extraOptions = [ "ro" ];
+              };
+            };
+          };
+        };
+        nfs = {
+          enable = true;
+          client.server = {
+            server = "nfs.example.com";
+            mounts = {
+              nfs-default.export = "/export/data";
+              nfs-idle = {
+                export = "/export/data";
+                idleTimeout = "2min";
+              };
+              nfs-manual = {
+                export = "/export/data";
+                autoMountOpts = "";
+                extraOptions = [ "ro" ];
+              };
+            };
+          };
+        };
+        webdav = {
+          enable = true;
+          client.webdav = {
+            url = "https://dav.example.com";
+            mounts = {
+              default.path = "/data";
+              idle = {
+                path = "/data";
+                idleTimeout = "2min";
+              };
+              manual = {
+                path = "/data";
+                autoMountOpts = "";
+                extraOptions = [ "ro" ];
+              };
+            };
+          };
+        };
+      };
+    }).fileSystems;
+
+  automountOptions = [
+    "x-systemd.automount"
+    "noauto"
+    "x-systemd.device-timeout=5s"
+    "x-systemd.mount-timeout=5s"
+  ];
+  mountOptionTests = mountPrefix: requiredOptions: [
+    (test "defaults to individual automount options without an idle timeout" (
+      assertEq networkMounts."${mountPrefix}default".options (automountOptions ++ requiredOptions)
+    ))
+    (test "adds an explicit idle timeout" (
+      assertEq networkMounts."${mountPrefix}idle".options (
+        automountOptions ++ [ "x-systemd.idle-timeout=2min" ] ++ requiredOptions
+      )
+    ))
+    (test "clears automount options with an empty string" (
+      assertEq networkMounts."${mountPrefix}manual".options (requiredOptions ++ [ "ro" ])
+    ))
+  ];
 
   # Shared system fonts and the NixOS catppuccin addon.
   latte = {
@@ -189,6 +327,106 @@ let
   ];
 in
 mkSuite {
+  nixSecrets = [
+    (test "evaluates a host without the cattery user module" (
+      assertSubset minimalNixSecrets {
+        age.secrets."hosts/cattery-nixos/global/nix/encrypted.conf".group = "nix-secrets";
+        users.groups.nix-secrets.members = [ ];
+      }
+    ))
+    (test "restricts the Linux Nix include and grants the primary user access" (
+      assertSubset hydra {
+        age.secrets."hosts/cattery-nixos/global/nix/encrypted.conf" = {
+          owner = "root";
+          group = "nix-secrets";
+          mode = "0440";
+        };
+        users.groups.nix-secrets.members = [ "cat" ];
+      }
+    ))
+    (test "grants the Nix include group to Hydra units" (
+      assertEq (map (hydraGroups hydra) [
+        "hydra-evaluator"
+        "hydra-queue-runner"
+        "hydra-server"
+        "hydra-builder"
+      ]) (lib.replicate 4 [ "nix-secrets" ])
+    ))
+    (test "adds the configured group to Hydra units" (
+      assertEq (hydraGroups (hydraWith {
+        enable = true;
+        group = "hydra";
+      }) "hydra-builder") [ "hydra" ]
+    ))
+    (test "skips supplementary groups when Nix secrets are disabled or the group is null or wheel" (
+      assertEq
+        (map (cfg: hydraGroups cfg "hydra-evaluator") [
+          (hydraWith { enable = false; })
+          (hydraWith {
+            enable = true;
+            group = null;
+          })
+          (hydraWith {
+            enable = true;
+            group = "wheel";
+          })
+        ])
+        [
+          [ ]
+          [ ]
+          [ ]
+        ]
+    ))
+  ];
+
+  secretConfigScripts = [
+    (test "runs the AdGuard Home wizard copy as root under a dynamic service user" (
+      assertTrue (
+        adguard.systemd.services.adguardhome.serviceConfig.DynamicUser
+        && lib.any (
+          command: lib.hasPrefix "+" command && lib.hasSuffix "-adguardhome-secret-config" command
+        ) adguard.systemd.services.adguardhome.serviceConfig.ExecStartPre
+        && adguard.age.secrets."hosts/cattery-nixos/global/adguardhome/AdGuardHome.yaml".mode == "0400"
+      )
+    ))
+    (test "uses the staged config with a /etc fallback when sing-box settings are empty" (
+      assertTrue (
+        lib.hasSuffix "-sing-box-start" (lib.last (singBoxUnit singBoxSecretOnly).ExecStart)
+        && lib.hasSuffix "-sing-box-secret-config" (lib.last (singBoxUnit singBoxSecretOnly).ExecStartPre)
+      )
+    ))
+    (test "uses upstream runtime directory for declarative sing-box settings" (
+      assertTrue (
+        lib.hasInfix "\${RUNTIME_DIRECTORY}" (lib.last (singBoxUnit singBoxWithSettings).ExecStart)
+      )
+    ))
+    (test "refreshes the secret-only sing-box config before signalling reload" (
+      assertTrue (
+        lib.hasSuffix "-sing-box-secret-config" (
+          builtins.elemAt (singBoxUnit singBoxSecretOnly).ExecReload 1
+        )
+        && lib.hasSuffix "/bin/kill -HUP $MAINPID" (lib.last (singBoxUnit singBoxSecretOnly).ExecReload)
+      )
+    ))
+    (test "runs the sing-box pre-start hooks in generation then secret order" (
+      assertEq
+        (map (command: [
+          (lib.hasPrefix "+" command)
+          (lib.hasSuffix "-sing-box-secret-config" command)
+        ]) (singBoxUnit singBoxWithSettings).ExecStartPre)
+        [
+          [
+            true
+            false
+          ]
+          [
+            true
+            true
+          ]
+        ]
+    ))
+  ];
+
   yubikey = [
     (test "touch-detector.enable enables the touch detector" (
       assertTrue touchDetector.programs.yubikey-touch-detector.enable
@@ -213,6 +451,14 @@ mkSuite {
       assertTrue avahiHidden.services.avahi.settings.publish.disable-publishing
     ))
   ];
+
+  samba = mountOptionTests "/mnt/samba-" [
+    "credentials=/etc/samba/secrets/server.conf"
+    "uid=1000"
+    "gid=100"
+  ];
+  nfs = mountOptionTests "/mnt/nfs-" [ ];
+  webdav = mountOptionTests "/mnt/webdav/" [ ];
 
   fonts = [
     (test "leaves fontDir alone when disabled" (assertFalse plainNixos.fonts.fontDir.enable))

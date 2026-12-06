@@ -7,7 +7,7 @@
 }:
 let
   host = purr.meta.host or "localhost";
-  inherit (lib) optionalString unique foldl';
+  inherit (lib) unique;
   inherit (lib.${namespace}.utils) getRootDomain;
   inherit (lib.${namespace}.secrets) mkAppSecretsOption;
   inherit (config.${namespace}.secrets) files;
@@ -20,28 +20,21 @@ in
     enable = cfgParent.enable && config.${namespace}.secrets.enable;
     appName = "acme";
     dirPath = "acme/env";
-    configNames =
-      let
-        names = builtins.attrNames cfgParent.certs;
-      in
-      unique (
-        foldl' (
-          acc: name:
-          acc
-          ++ [
-            "${
-              optionalString ((cfgParent.certs.${name}.environmentFile or null) == null) (getRootDomain name)
-            }.env"
-          ]
-        ) [ ] names
-      );
+    configNames = unique (
+      map (name: "${getRootDomain name}.env") (
+        builtins.attrNames (
+          lib.filterAttrs (_: cert: (cert.environmentFile or null) == null) cfgParent.certs
+        )
+      )
+    );
     scope = "shared-global";
     currentInfo = {
       inherit host;
       user = config.${namespace}.user.name;
     };
     buildTargetPath = name: files.${name}.path;
-    owner = "acme";
+    # systemd reads EnvironmentFile= as root.
+    owner = "root";
     mode = "0400";
   };
 

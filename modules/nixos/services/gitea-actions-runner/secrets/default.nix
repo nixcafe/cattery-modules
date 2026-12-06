@@ -26,7 +26,8 @@ in
       user = config.${namespace}.user.name;
     };
     buildTargetPath = name: files.${name}.path;
-    owner = "gitea-runner";
+    # systemd reads `tokenFile` as root through `LoadCredential=`.
+    owner = "root";
     mode = "0400";
   };
 
