@@ -80,6 +80,7 @@ let
   desktopWsl = room "desktop.wsl" { };
 
   userOverride = room "basis" { services.openssh.enable = false; };
+  devWithoutShowmethekey = room "desktop.dev" { apps.showmethekey.enable = false; };
 in
 mkSuite {
   basis = evaluates basis ++ [
@@ -199,11 +200,19 @@ mkSuite {
     (test "enables the developer features" (
       assertEq (notEnabled desktopDev [
         "room.desktop.general"
+        "apps.showmethekey"
         "apps.yubikey"
         "services.docker"
         "services.vscode-server"
         "system.boot.binfmt"
       ]) [ ]
+    ))
+    (test "lets users disable showmethekey" (
+      assertFalse (
+        builtins.elem "showmethekey" (
+          map lib.getName devWithoutShowmethekey.config.environment.systemPackages
+        )
+      )
     ))
     (test "adds the user to the docker group" (
       assertTrue (builtins.elem "docker" desktopDev.config.users.users.cat.extraGroups)

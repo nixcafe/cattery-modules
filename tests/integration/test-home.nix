@@ -138,6 +138,52 @@ let
   };
   sshSecret = "shared/users/cat/ssh/work";
 
+  harunaHome =
+    system:
+    evalHome {
+      inherit system;
+      modules = [ { ${namespace}.apps.haruna.enable = true; } ];
+    };
+  customHaruna = evalHome {
+    modules = [
+      (
+        { pkgs, ... }:
+        {
+          ${namespace}.apps.haruna = {
+            enable = true;
+            persistence = false;
+            package = pkgs.writeShellScriptBin "custom-haruna" "";
+          };
+        }
+      )
+    ];
+  };
+  devWithoutHaruna = evalHome {
+    modules = [
+      {
+        ${namespace} = {
+          room.desktop.dev.enable = true;
+          apps.haruna.enable = false;
+        };
+      }
+    ];
+  };
+  harunaState =
+    home:
+    let
+      inherit (home.config.${namespace}.system.impermanence) xdg;
+    in
+    {
+      installed = builtins.elem "haruna" (map lib.getName home.config.home.packages);
+      configDir = builtins.elem "haruna" xdg.config.directories;
+      dataDir = builtins.elem "haruna" xdg.data.directories;
+    };
+  noHaruna = {
+    installed = false;
+    configDir = false;
+    dataDir = false;
+  };
+
   devStandalone = room {
     system = darwinSystem;
     withPurr = false;
@@ -210,6 +256,30 @@ mkSuite {
     (test "installs the agenix CLI" (
       assertTrue (builtins.elem "agenix" (map lib.getName secrets.config.home.packages))
     ))
+  ];
+
+  haruna = [
+    (test "installs and persists on Linux" (
+      assertEq (harunaState (harunaHome linuxSystem)) {
+        installed = true;
+        configDir = true;
+        dataDir = true;
+      }
+    ))
+    (test "uses a custom package" (
+      assertTrue (builtins.elem "custom-haruna" (map lib.getName customHaruna.config.home.packages))
+    ))
+    (test "skips default package and persistence when overridden" (
+      assertEq (harunaState customHaruna) noHaruna
+    ))
+    (test "enabled by desktop.dev" (
+      assertTrue (room { } "desktop.dev").config.${namespace}.apps.haruna.enable
+    ))
+    (test "lets desktop.dev disable it" (assertEq (harunaState devWithoutHaruna) noHaruna))
+    (test "skips package and persistence on macOS" (
+      assertEq (harunaState (harunaHome darwinSystem)) noHaruna
+    ))
+    (test "desktop.dev skips it on macOS" (assertEq (harunaState devWithPurr) noHaruna))
   ];
 
   rooms = [
