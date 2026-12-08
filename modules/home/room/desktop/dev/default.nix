@@ -33,6 +33,7 @@ in
         thunderbird = mkDefaultEnabled; # Linux only
         science = mkDefaultEnabled; # Linux only
         video = mkDefaultEnabled; # Linux only
+        haruna = mkDefaultEnabled; # Linux only
         iina = mkDefaultEnabled; # Darwin only
       };
       cli-apps = {
