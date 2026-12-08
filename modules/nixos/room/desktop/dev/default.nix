@@ -19,6 +19,7 @@ in
       room.desktop.general = mkDefaultEnabled;
 
       apps = {
+        showmethekey = mkDefaultEnabled;
         yubikey = mkDefaultEnabled;
       };
 

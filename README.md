@@ -116,7 +116,7 @@ flowchart TD
 | `room.server.nas` | Samba, NFS, ZFS, sanoid, syncoid, Beszel, Netdata, iSCSI target |
 | `room.desktop.basis` | Automount, Fcitx5, wireless, peripherals, fonts, FIDO2 |
 | `room.desktop.general` | EFI boot for desktop hosts |
-| `room.desktop.dev` | Docker, VS Code server, YubiKey, binfmt |
+| `room.desktop.dev` | Docker, VS Code server, YubiKey, Show Me The Key, binfmt |
 | `room.desktop.game` | Steam |
 | `room.desktop.wsl` | NixOS-WSL integration |
 

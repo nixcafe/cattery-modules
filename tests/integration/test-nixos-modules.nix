@@ -8,6 +8,7 @@ let
   inherit (helpers)
     assertAttrNames
     assertEq
+    assertFalse
     assertSubset
     assertTrue
     evalNixos
@@ -171,6 +172,24 @@ let
         }
       ];
     }).config.age.secrets;
+
+  showmethekey = evalNixos {
+    modules = [ { ${namespace}.apps.showmethekey.enable = true; } ];
+  };
+  customShowmethekey = evalNixos {
+    modules = [
+      (
+        { pkgs, ... }:
+        {
+          ${namespace}.apps.showmethekey = {
+            enable = true;
+            package = pkgs.writeShellScriptBin "custom-showmethekey" "";
+          };
+          security.polkit.enablePkexecWrapper = false;
+        }
+      )
+    ];
+  };
 in
 mkSuite {
   evaluation = [
@@ -200,6 +219,50 @@ mkSuite {
     (test "enables tailscale" (assertTrue cfg.services.tailscale.enable))
     (test "adds the tailscale CLI to the bridged home" (
       assertTrue (builtins.elem "tailscale" (map lib.getName cfg.home-manager.users.cat.home.packages))
+    ))
+  ];
+
+  showmethekey = [
+    (test "has no failing assertions" (assertEq (failedAssertions showmethekey) [ ]))
+    (test "installs showmethekey" (
+      assertTrue (
+        builtins.elem "showmethekey" (map lib.getName showmethekey.config.environment.systemPackages)
+      )
+    ))
+    (test "enables dconf, polkit and pkexec" (
+      assertSubset showmethekey.config {
+        programs.dconf.enable = true;
+        security = {
+          polkit = {
+            enable = true;
+            enablePkexecWrapper = true;
+          };
+          wrappers.pkexec.enable = true;
+        };
+      }
+    ))
+    (test "links polkit files into the system profile" (
+      assertTrue (builtins.elem "/share/polkit-1" showmethekey.config.environment.pathsToLink)
+    ))
+    (test "allows custom package and pkexec override" (
+      assertEq
+        {
+          customInstalled = builtins.elem "custom-showmethekey" (
+            map lib.getName customShowmethekey.config.environment.systemPackages
+          );
+          defaultInstalled = builtins.elem "showmethekey" (
+            map lib.getName customShowmethekey.config.environment.systemPackages
+          );
+          pkexecWrapper = customShowmethekey.config.security.polkit.enablePkexecWrapper;
+        }
+        {
+          customInstalled = true;
+          defaultInstalled = false;
+          pkexecWrapper = false;
+        }
+    ))
+    (test "leaves the pkexec wrapper off when disabled" (
+      assertFalse customShowmethekey.config.security.wrappers.pkexec.enable
     ))
   ];
 
