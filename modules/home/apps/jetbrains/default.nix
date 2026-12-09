@@ -21,17 +21,17 @@ in
   config = lib.mkMerge [
     (lib.mkIf cfg.enable {
       home.packages = with pkgs; [
-        jetbrains.webstorm
-        jetbrains.rust-rover
-        jetbrains.ruby-mine
-        jetbrains.rider
-        jetbrains.pycharm
-        jetbrains.phpstorm
-        jetbrains.idea
-        jetbrains.goland
-        jetbrains.dataspell
-        jetbrains.datagrip
-        jetbrains.clion
+        webstorm
+        rust-rover
+        ruby-mine
+        rider
+        pycharm
+        phpstorm
+        intellij-idea
+        goland
+        dataspell
+        datagrip
+        clion
       ];
 
       ${namespace}.system.impermanence = lib.mkIf cfg.persistence {
