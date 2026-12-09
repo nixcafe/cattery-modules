@@ -7,108 +7,115 @@
 }:
 let
   inherit (lib)
-    any
+    mkEnableOption
+    mkIf
     mkOption
-    types
     optional
     optionalAttrs
+    types
     ;
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
 
-  pnpmHome =
-    if isDarwin then
-      "/Users/${config.${namespace}.user.name}/Library/pnpm"
-    else
-      "$HOME/.local/share/pnpm";
-
-  bunHome =
-    if isDarwin then
-      "/Users/${config.${namespace}.user.name}/Library/bun"
-    else
-      "$HOME/.local/share/bun";
-
-  version = "24";
-  nodejs = pkgs."nodejs_${version}";
-  corepack = pkgs."corepack_${version}";
   cfg = config.${namespace}.cli-apps.dev-kit.javascript;
+
+  hasNeed = name: builtins.elem name cfg.needs;
+  hasPnpm = hasNeed "pnpm";
+  hasYarn = hasNeed "yarn";
+  hasBun = hasNeed "bun";
+  hasDeno = hasNeed "deno";
+  hasNi = hasNeed "ni";
+
+  pnpmHome =
+    if isDarwin then "${config.home.homeDirectory}/Library/pnpm" else "$HOME/.local/share/pnpm";
+
+  bunHome = if isDarwin then "${config.home.homeDirectory}/Library/bun" else "$HOME/.local/share/bun";
+
+  denoHome =
+    if isDarwin then "${config.home.homeDirectory}/Library/deno" else "$HOME/.local/share/deno";
 in
 {
-  options.${namespace}.cli-apps.dev-kit.javascript = with types; {
-    enable = lib.mkEnableOption "JavaScript development tools";
+  options.${namespace}.cli-apps.dev-kit.javascript = {
+    enable = mkEnableOption "JavaScript development tools";
+
+    nodejs = mkOption {
+      type = types.package;
+      default = pkgs.nodejs_latest;
+      description = "Node.js package to install.";
+    };
+
     needs = mkOption {
-      type = listOf (enum [
+      type = types.listOf (
+        types.enum [
+          "pnpm"
+          "yarn"
+          "bun"
+          "deno"
+          "ni"
+        ]
+      );
+      default = [
         "pnpm"
         "yarn"
         "bun"
-      ]);
-      default = [
-        "pnpm"
-        "bun"
       ];
-      description = "Package managers to configure.";
+      description = "JavaScript package managers and tools to install.";
     };
-    persistence = lib.mkOption {
-      type = lib.types.bool;
+
+    dprint = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Whether to install dprint.";
+    };
+
+    persistence = mkOption {
+      type = types.bool;
       default = true;
       description = "Whether to persist the state of this module with impermanence.";
     };
   };
 
-  config = lib.mkIf cfg.enable {
+  config = mkIf cfg.enable {
     home = {
-      packages = with pkgs; [
-        nodejs
-        corepack
-        bun
-        dprint
-      ];
+      packages = [
+        cfg.nodejs
+      ]
+      ++ optional hasPnpm pkgs.pnpm
+      ++ optional hasYarn pkgs.yarn-berry
+      ++ optional hasBun pkgs.bun
+      ++ optional hasDeno pkgs.deno
+      ++ optional hasNi pkgs.ni
+      ++ optional cfg.dprint pkgs.dprint;
+
       sessionVariables =
-        (optionalAttrs (any (x: x == "pnpm") cfg.needs) {
+        optionalAttrs hasPnpm {
           PNPM_HOME = pnpmHome;
-        })
-        // (optionalAttrs (any (x: x == "bun") cfg.needs) {
+        }
+        // optionalAttrs hasBun {
           BUN_INSTALL = bunHome;
-        });
+        }
+        // optionalAttrs hasDeno {
+          DENO_INSTALL_ROOT = denoHome;
+        };
+
       sessionPath =
-        (optional (any (x: x == "pnpm") cfg.needs) "$PNPM_HOME")
-        ++ (optional (any (x: x == "bun") cfg.needs) "$BUN_INSTALL/bin");
+        optional hasPnpm "$PNPM_HOME/bin"
+        ++ optional hasBun "$BUN_INSTALL/bin"
+        ++ optional hasDeno "$DENO_INSTALL_ROOT/bin";
     };
 
-    ${namespace}.system.impermanence = lib.mkIf cfg.persistence {
-      directories = [ ".npm" ];
+    ${namespace}.system.impermanence = mkIf cfg.persistence {
+      directories = [ ".npm" ] ++ optional (hasYarn && !config.xdg.enable) ".yarn";
       xdg = {
-        cache.directories = [
-          "node"
-        ]
-        ++ (builtins.filter (x: x != "") (
-          map (
-            x:
-            if x == "pnpm" then
-              "pnpm"
-            else if x == "yarn" then
-              "yarn"
-            else if x == "bun" then
-              ".bun"
-            else
-              ""
-          ) cfg.needs
-        ));
-        data.directories = builtins.filter (x: x != "") (
-          map (
-            x:
-            if x == "pnpm" then
-              "pnpm"
-            else if x == "bun" then
-              "bun"
-            else
-              ""
-          ) cfg.needs
-        );
-        state.directories = builtins.filter (x: x != "") (
-          map (x: if x == "pnpm" then "pnpm" else "") cfg.needs
-        );
+        cache.directories =
+          optional hasPnpm "pnpm" ++ optional hasDeno "deno" ++ optional cfg.dprint "dprint";
+        config.directories = optional hasPnpm "pnpm" ++ optional cfg.dprint "dprint";
+        data.directories =
+          optional hasPnpm "pnpm"
+          ++ optional (hasYarn && config.xdg.enable) "yarn"
+          ++ optional hasBun "bun"
+          ++ optional hasDeno "deno";
+        state.directories = optional hasPnpm "pnpm";
       };
     };
   };
-
 }

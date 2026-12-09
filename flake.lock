@@ -318,11 +318,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796830525,
-        "narHash": "sha256-x9atHqDbIQ3mIw4a3J8kqpW5AjNIkc9XP1wAo0nibtU=",
+        "lastModified": 1796836302,
+        "narHash": "sha256-UbzPlwCV4XIuwktP4DU4mqSd9YvHVQruuF8cvWtS11U=",
         "owner": "MoonshotAI",
         "repo": "kimi-code",
-        "rev": "b6e86fb582632926146e85138f12e37cb3cfacba",
+        "rev": "25a619c355502ad243e94ea4f41dcca4de420bce",
         "type": "github"
       },
       "original": {

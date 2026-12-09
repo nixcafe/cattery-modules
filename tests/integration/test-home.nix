@@ -8,6 +8,7 @@
 let
   inherit (helpers)
     assertEq
+    assertNoAttr
     assertSubset
     assertTrue
     darwinSystem
@@ -189,6 +190,52 @@ let
     withPurr = false;
   } "desktop.dev";
   devWithPurr = room { system = darwinSystem; } "desktop.dev";
+
+  jsHome =
+    system:
+    evalHome {
+      inherit system;
+      modules = [ { ${namespace}.cli-apps.dev-kit.javascript.enable = true; } ];
+    };
+  jsLinux = jsHome linuxSystem;
+  jsDarwin = jsHome darwinSystem;
+  jsXdg = evalHome {
+    modules = [
+      {
+        xdg.enable = true;
+        ${namespace}.cli-apps.dev-kit.javascript = {
+          enable = true;
+          needs = [
+            "pnpm"
+            "yarn"
+            "bun"
+            "deno"
+          ];
+        };
+      }
+    ];
+  };
+  jsCustom = evalHome {
+    modules = [
+      (
+        { pkgs, ... }:
+        {
+          ${namespace}.cli-apps.dev-kit.javascript = {
+            enable = true;
+            nodejs = pkgs.nodejs_24;
+            needs = [
+              "deno"
+              "ni"
+            ];
+            dprint = false;
+            persistence = false;
+          };
+        }
+      )
+    ];
+  };
+  jsPackageNames = home: map lib.getName home.config.home.packages;
+  jsImpermanence = home: home.config.${namespace}.system.impermanence;
 in
 mkSuite {
   linux = platform linuxSystem;
@@ -280,6 +327,281 @@ mkSuite {
       assertEq (harunaState (harunaHome darwinSystem)) noHaruna
     ))
     (test "desktop.dev skips it on macOS" (assertEq (harunaState devWithPurr) noHaruna))
+  ];
+
+  javascript = [
+    (test "has no failing assertions with defaults" (assertEq (failedAssertions jsLinux) [ ]))
+    (test "installs nodejs_latest and default tools without corepack" (
+      assertEq
+        {
+          nodejsLatest = builtins.elem jsLinux.pkgs.nodejs_latest.drvPath (
+            map (p: p.drvPath) jsLinux.config.home.packages
+          );
+          pnpm = builtins.elem "pnpm" (jsPackageNames jsLinux);
+          yarn = builtins.elem "yarn-berry" (jsPackageNames jsLinux);
+          bun = builtins.elem "bun" (jsPackageNames jsLinux);
+          dprint = builtins.elem "dprint" (jsPackageNames jsLinux);
+          corepack = lib.any (lib.hasPrefix "corepack") (jsPackageNames jsLinux);
+        }
+        {
+          nodejsLatest = true;
+          pnpm = true;
+          yarn = true;
+          bun = true;
+          dprint = true;
+          corepack = false;
+        }
+    ))
+    (test "sets Linux session variables and paths for pnpm and bun" (
+      assertEq
+        {
+          inherit (jsLinux.config.home.sessionVariables) PNPM_HOME BUN_INSTALL;
+          hasDeno = jsLinux.config.home.sessionVariables ? DENO_INSTALL_ROOT;
+          pnpmBinPath = builtins.elem "$PNPM_HOME/bin" jsLinux.config.home.sessionPath;
+          pnpmRootPath = builtins.elem "$PNPM_HOME" jsLinux.config.home.sessionPath;
+          bunPath = builtins.elem "$BUN_INSTALL/bin" jsLinux.config.home.sessionPath;
+        }
+        {
+          PNPM_HOME = "$HOME/.local/share/pnpm";
+          BUN_INSTALL = "$HOME/.local/share/bun";
+          hasDeno = false;
+          pnpmBinPath = true;
+          pnpmRootPath = false;
+          bunPath = true;
+        }
+    ))
+    (test "persists default directories when xdg is disabled" (
+      let
+        imp = jsImpermanence jsLinux;
+      in
+      assertEq
+        {
+          home = map (d: builtins.elem d imp.directories) [
+            ".npm"
+            ".yarn"
+          ];
+          cache = map (d: builtins.elem d imp.xdg.cache.directories) [
+            "pnpm"
+            "dprint"
+            "node"
+            "yarn"
+            ".bun"
+            "deno"
+          ];
+          config = map (d: builtins.elem d imp.xdg.config.directories) [
+            "pnpm"
+            "dprint"
+          ];
+          data = map (d: builtins.elem d imp.xdg.data.directories) [
+            "pnpm"
+            "bun"
+            "yarn"
+            "deno"
+          ];
+          state = builtins.elem "pnpm" imp.xdg.state.directories;
+        }
+        {
+          home = [
+            true
+            true
+          ];
+          cache = [
+            true
+            true
+            false
+            false
+            false
+            false
+          ];
+          config = [
+            true
+            true
+          ];
+          data = [
+            true
+            true
+            false
+            false
+          ];
+          state = true;
+        }
+    ))
+    (test "persists yarn in xdg data and configures deno when enabled" (
+      let
+        imp = jsImpermanence jsXdg;
+      in
+      assertEq
+        {
+          assertions = failedAssertions jsXdg;
+          inherit (jsXdg.config.home.sessionVariables) DENO_INSTALL_ROOT;
+          denoPath = builtins.elem "$DENO_INSTALL_ROOT/bin" jsXdg.config.home.sessionPath;
+          home = map (d: builtins.elem d imp.directories) [
+            ".npm"
+            ".yarn"
+          ];
+          cache = map (d: builtins.elem d imp.xdg.cache.directories) [
+            "pnpm"
+            "deno"
+            "dprint"
+            "node"
+            "yarn"
+            ".bun"
+          ];
+          config = map (d: builtins.elem d imp.xdg.config.directories) [
+            "pnpm"
+            "dprint"
+          ];
+          data = map (d: builtins.elem d imp.xdg.data.directories) [
+            "pnpm"
+            "yarn"
+            "bun"
+            "deno"
+          ];
+          state = builtins.elem "pnpm" imp.xdg.state.directories;
+        }
+        {
+          assertions = [ ];
+          DENO_INSTALL_ROOT = "$HOME/.local/share/deno";
+          denoPath = true;
+          home = [
+            true
+            false
+          ];
+          cache = [
+            true
+            true
+            true
+            false
+            false
+            false
+          ];
+          config = [
+            true
+            true
+          ];
+          data = [
+            true
+            true
+            true
+            true
+          ];
+          state = true;
+        }
+    ))
+    (test "installs only custom nodejs and requested tools" (
+      let
+        drvPaths = map (p: p.drvPath) jsCustom.config.home.packages;
+        names = jsPackageNames jsCustom;
+      in
+      assertEq
+        {
+          assertions = failedAssertions jsCustom;
+          nodejs24 = builtins.elem jsCustom.pkgs.nodejs_24.drvPath drvPaths;
+          nodejsLatest = builtins.elem jsCustom.pkgs.nodejs_latest.drvPath drvPaths;
+          present = map (n: builtins.elem n names) [
+            "deno"
+            "ni"
+          ];
+          absent = map (n: builtins.elem n names) [
+            "pnpm"
+            "yarn-berry"
+            "bun"
+            "dprint"
+          ];
+          corepack = lib.any (lib.hasPrefix "corepack") names;
+        }
+        {
+          assertions = [ ];
+          nodejs24 = true;
+          nodejsLatest = false;
+          present = [
+            true
+            true
+          ];
+          absent = [
+            false
+            false
+            false
+            false
+          ];
+          corepack = false;
+        }
+    ))
+    (test "omits PNPM_HOME when pnpm is not requested" (
+      assertNoAttr "PNPM_HOME" jsCustom.config.home.sessionVariables
+    ))
+    (test "omits BUN_INSTALL when bun is not requested" (
+      assertNoAttr "BUN_INSTALL" jsCustom.config.home.sessionVariables
+    ))
+    (test "sets DENO_INSTALL_ROOT and omits unused session paths" (
+      assertEq
+        {
+          inherit (jsCustom.config.home.sessionVariables) DENO_INSTALL_ROOT;
+          denoPath = builtins.elem "$DENO_INSTALL_ROOT/bin" jsCustom.config.home.sessionPath;
+          unusedPaths = lib.any (p: builtins.elem p jsCustom.config.home.sessionPath) [
+            "$PNPM_HOME"
+            "$PNPM_HOME/bin"
+            "$BUN_INSTALL/bin"
+          ];
+        }
+        {
+          DENO_INSTALL_ROOT = "$HOME/.local/share/deno";
+          denoPath = true;
+          unusedPaths = false;
+        }
+    ))
+    (test "skips impermanence entries when persistence is disabled" (
+      let
+        imp = jsImpermanence jsCustom;
+      in
+      assertEq
+        {
+          home = lib.any (d: builtins.elem d imp.directories) [
+            ".npm"
+            ".yarn"
+          ];
+          cache = lib.any (d: builtins.elem d imp.xdg.cache.directories) [
+            "node"
+            "pnpm"
+            "yarn"
+            "deno"
+            "dprint"
+            ".bun"
+          ];
+          config = lib.any (d: builtins.elem d imp.xdg.config.directories) [
+            "pnpm"
+            "dprint"
+          ];
+          data = lib.any (d: builtins.elem d imp.xdg.data.directories) [
+            "pnpm"
+            "yarn"
+            "bun"
+            "deno"
+          ];
+          state = builtins.elem "pnpm" imp.xdg.state.directories;
+        }
+        {
+          home = false;
+          cache = false;
+          config = false;
+          data = false;
+          state = false;
+        }
+    ))
+    (test "evaluates cleanly on macOS with Library paths" (
+      assertEq
+        {
+          assertions = failedAssertions jsDarwin;
+          instantiates = isDrv jsDarwin.activationPackage.drvPath;
+          inherit (jsDarwin.config.home.sessionVariables) PNPM_HOME BUN_INSTALL;
+        }
+        {
+          assertions = [ ];
+          instantiates = true;
+          PNPM_HOME = "/Users/cat/Library/pnpm";
+          BUN_INSTALL = "/Users/cat/Library/bun";
+        }
+    ))
   ];
 
   rooms = [
