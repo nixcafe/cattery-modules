@@ -33,6 +33,11 @@ in
       default = { };
       description = "Settings assigned to the user's Thunderbird profile.";
     };
+    mimeApps.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Whether to register Thunderbird as the default handler for net.thunderbird links.";
+    };
     persistence = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -144,6 +149,10 @@ in
           }) user.contact
         )
       );
+    };
+
+    xdg.mimeApps.defaultApplications = lib.mkIf cfg.mimeApps.enable {
+      "x-scheme-handler/net.thunderbird" = mkDefault [ "thunderbird.desktop" ];
     };
 
     ${namespace}.system.impermanence = lib.mkIf cfg.persistence {

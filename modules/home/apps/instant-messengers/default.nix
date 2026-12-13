@@ -11,6 +11,11 @@ in
 {
   options.${namespace}.apps.instant-messengers = {
     enable = lib.mkEnableOption "instant messaging applications";
+    mimeApps.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Whether to register Vesktop as the default handler for Discord links.";
+    };
     persistence = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -41,6 +46,10 @@ in
         element-desktop
         feishu
       ];
+
+      xdg.mimeApps.defaultApplications = lib.mkIf cfg.mimeApps.enable {
+        "x-scheme-handler/discord" = lib.mkDefault [ "vesktop.desktop" ];
+      };
 
       ${namespace}.system.impermanence = lib.mkIf cfg.persistence {
         directories = [
