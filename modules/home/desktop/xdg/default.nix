@@ -70,6 +70,11 @@ in
         description = "Default applications for calendar files and links.";
       };
     };
+    extraDefaultApplications = mkOption {
+      type = attrsOf (listOf str);
+      default = { };
+      description = "Additional MIME type to desktop entry mappings merged into xdg.mimeApps.defaultApplications.";
+    };
   };
 
   config = lib.mkIf (cfg.enable && isLinux) {
@@ -146,7 +151,8 @@ in
           "application/x-extension-ics" = cfg.app.calendar;
           "x-scheme-handler/webcal" = cfg.app.calendar;
           "x-scheme-handler/webcals" = cfg.app.calendar;
-        };
+        }
+        // cfg.extraDefaultApplications;
       };
     };
   };
