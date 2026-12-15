@@ -6,6 +6,7 @@
   ...
 }:
 let
+  inherit (pkgs.stdenv.hostPlatform) isLinux;
   cfg = config.${namespace}.cli-apps.tool.cursor-cli;
 in
 {
@@ -19,9 +20,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = with pkgs; [
-      cursor-cli
-    ];
+    home.packages = [
+      pkgs.cursor-cli
+    ]
+    ++ lib.optionals isLinux [ pkgs.bubblewrap ];
 
     # Cursor CLI uses ~/.cursor for MCP config and worktrees, and shares
     # ~/.config/Cursor with the Cursor editor.
