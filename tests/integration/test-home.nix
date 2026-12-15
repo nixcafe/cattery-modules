@@ -236,6 +236,33 @@ let
   };
   jsPackageNames = home: map lib.getName home.config.home.packages;
   jsImpermanence = home: home.config.${namespace}.system.impermanence;
+
+  codexHome =
+    system:
+    evalHome {
+      inherit system;
+      modules = [ { ${namespace}.cli-apps.tool.codex.enable = true; } ];
+    };
+  codexLinux = codexHome linuxSystem;
+  codexDarwin = codexHome darwinSystem;
+
+  qwenCodeHome =
+    system:
+    evalHome {
+      inherit system;
+      modules = [ { ${namespace}.cli-apps.tool.qwen-code.enable = true; } ];
+    };
+  qwenCodeLinux = qwenCodeHome linuxSystem;
+  qwenCodeDarwin = qwenCodeHome darwinSystem;
+
+  cursorCliHome =
+    system:
+    evalHome {
+      inherit system;
+      modules = [ { ${namespace}.cli-apps.tool.cursor-cli.enable = true; } ];
+    };
+  cursorCliLinux = cursorCliHome linuxSystem;
+  cursorCliDarwin = cursorCliHome darwinSystem;
 in
 mkSuite {
   linux = platform linuxSystem;
@@ -600,6 +627,121 @@ mkSuite {
           instantiates = true;
           PNPM_HOME = "/Users/cat/Library/pnpm";
           BUN_INSTALL = "/Users/cat/Library/bun";
+        }
+    ))
+  ];
+
+  codex = [
+    (test "provides bubblewrap on Linux" (
+      assertEq
+        {
+          assertions = failedAssertions codexLinux;
+          enabled = codexLinux.config.programs.codex.enable;
+          bubblewrap = builtins.elem "bubblewrap" (map lib.getName codexLinux.config.home.packages);
+          instantiates = isDrv codexLinux.activationPackage.drvPath;
+        }
+        {
+          assertions = [ ];
+          enabled = true;
+          bubblewrap = true;
+          instantiates = true;
+        }
+    ))
+    (test "omits bubblewrap on macOS" (
+      assertEq
+        {
+          assertions = failedAssertions codexDarwin;
+          enabled = codexDarwin.config.programs.codex.enable;
+          bubblewrap = builtins.elem "bubblewrap" (map lib.getName codexDarwin.config.home.packages);
+          instantiates = isDrv codexDarwin.activationPackage.drvPath;
+        }
+        {
+          assertions = [ ];
+          enabled = true;
+          bubblewrap = false;
+          instantiates = true;
+        }
+    ))
+  ];
+
+  qwen-code = [
+    (test "provides ripgrep and bubblewrap on Linux" (
+      let
+        names = map lib.getName qwenCodeLinux.config.home.packages;
+      in
+      assertEq
+        {
+          assertions = failedAssertions qwenCodeLinux;
+          qwen-code = builtins.elem "qwen-code" names;
+          ripgrep = builtins.elem "ripgrep" names;
+          bubblewrap = builtins.elem "bubblewrap" names;
+          instantiates = isDrv qwenCodeLinux.activationPackage.drvPath;
+        }
+        {
+          assertions = [ ];
+          qwen-code = true;
+          ripgrep = true;
+          bubblewrap = true;
+          instantiates = true;
+        }
+    ))
+    (test "provides ripgrep and omits bubblewrap on macOS" (
+      let
+        names = map lib.getName qwenCodeDarwin.config.home.packages;
+      in
+      assertEq
+        {
+          assertions = failedAssertions qwenCodeDarwin;
+          qwen-code = builtins.elem "qwen-code" names;
+          ripgrep = builtins.elem "ripgrep" names;
+          bubblewrap = builtins.elem "bubblewrap" names;
+          instantiates = isDrv qwenCodeDarwin.activationPackage.drvPath;
+        }
+        {
+          assertions = [ ];
+          qwen-code = true;
+          ripgrep = true;
+          bubblewrap = false;
+          instantiates = true;
+        }
+    ))
+  ];
+
+  cursor-cli = [
+    (test "provides bubblewrap on Linux" (
+      let
+        names = map lib.getName cursorCliLinux.config.home.packages;
+      in
+      assertEq
+        {
+          assertions = failedAssertions cursorCliLinux;
+          cursor-cli = builtins.elem "cursor-cli" names;
+          bubblewrap = builtins.elem "bubblewrap" names;
+          instantiates = isDrv cursorCliLinux.activationPackage.drvPath;
+        }
+        {
+          assertions = [ ];
+          cursor-cli = true;
+          bubblewrap = true;
+          instantiates = true;
+        }
+    ))
+    (test "omits bubblewrap on macOS" (
+      let
+        names = map lib.getName cursorCliDarwin.config.home.packages;
+      in
+      assertEq
+        {
+          assertions = failedAssertions cursorCliDarwin;
+          cursor-cli = builtins.elem "cursor-cli" names;
+          bubblewrap = builtins.elem "bubblewrap" names;
+          instantiates = isDrv cursorCliDarwin.activationPackage.drvPath;
+        }
+        {
+          assertions = [ ];
+          cursor-cli = true;
+          bubblewrap = false;
+          instantiates = true;
         }
     ))
   ];

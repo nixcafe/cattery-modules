@@ -2,10 +2,12 @@
   config,
   lib,
   namespace,
+  pkgs,
   ...
 }:
 let
   inherit (config.${namespace}.user) settings;
+  inherit (pkgs.stdenv.hostPlatform) isLinux;
   cfg = config.${namespace}.cli-apps.tool.codex;
 in
 {
@@ -35,6 +37,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    home.packages = lib.optionals isLinux [ pkgs.bubblewrap ];
+
     programs.codex = {
       enable = true;
       inherit (cfg) settings;

@@ -6,6 +6,7 @@
   ...
 }:
 let
+  inherit (pkgs.stdenv.hostPlatform) isLinux;
   cfg = config.${namespace}.cli-apps.tool.qwen-code;
 in
 {
@@ -19,9 +20,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = with pkgs; [
-      qwen-code
-    ];
+    home.packages = [
+      pkgs.qwen-code
+      pkgs.ripgrep
+    ]
+    ++ lib.optionals isLinux [ pkgs.bubblewrap ];
 
     # Qwen Code keeps global settings, projects, memories, and hooks in ~/.qwen.
     ${namespace}.system.impermanence = lib.mkIf cfg.persistence {
