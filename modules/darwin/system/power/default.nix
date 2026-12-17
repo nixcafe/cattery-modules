@@ -17,6 +17,19 @@ in
 {
   options.${namespace}.system.power = {
     enable = lib.mkEnableOption "the power management settings";
+    keepAwake = {
+      enable = lib.mkEnableOption "the caffeinate daemon";
+      flags = mkOption {
+        type = types.listOf types.str;
+        default = [
+          "-d"
+          "-i"
+          "-m"
+          "-s"
+        ];
+        description = "Arguments passed to {command}`caffeinate`.";
+      };
+    };
     restartAfterPowerFailure = mkOption {
       type = types.nullOr types.bool;
       default = null;
@@ -78,6 +91,18 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    launchd.daemons.keepawake = lib.mkIf cfg.keepAwake.enable {
+      serviceConfig = {
+        ProgramArguments = [ "/usr/bin/caffeinate" ] ++ cfg.keepAwake.flags;
+        RunAtLoad = true;
+        KeepAlive = true;
+      };
+    };
+
+    system.defaults.CustomUserPreferences = lib.mkIf (
+      cfg.keepAwake.enable || config.power.sleep.display == "never"
+    ) { "com.apple.screensaver".idleTime = lib.mkDefault 0; };
+
     # Only set values are passed on, so `extraOptions` can still define the rest.
     power = lib.mkMerge [
       (nonNull {
