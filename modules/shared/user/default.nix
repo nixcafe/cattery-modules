@@ -162,14 +162,17 @@ in
 
   config = lib.mkMerge [
     (optionalAttrs isDarwin {
-      users.users.${cfg.name} = {
-        # Keep the UID non-null. 501 is the macOS default for the first user.
-        uid = mkDefault (if cfg.name == "root" then 0 else 501);
-        # macOS keeps root in /var/root and other users in /Users/<name>.
-        # home-manager reads `users.users.<name>.home` for `home.homeDirectory`.
-        home = if cfg.name == "root" then "/var/root" else "/Users/${cfg.name}";
-        openssh.authorizedKeys = cfg.authorizedKeys;
-        shell = cfg.defaultUserShell;
+      users = {
+        users.${cfg.name} = {
+          # Keep the UID non-null. 501 is the macOS default for the first user.
+          uid = mkDefault (if cfg.name == "root" then 0 else 501);
+          # macOS keeps root in /var/root and other users in /Users/<name>.
+          # home-manager reads `users.users.<name>.home` for `home.homeDirectory`.
+          home = if cfg.name == "root" then "/var/root" else "/Users/${cfg.name}";
+          openssh.authorizedKeys = cfg.authorizedKeys;
+          shell = cfg.defaultUserShell;
+        };
+        knownUsers = lib.optional (cfg.name != "root") cfg.name;
       };
       environment.shells = lib.optional (cfg.defaultUserShell != null) cfg.defaultUserShell;
 

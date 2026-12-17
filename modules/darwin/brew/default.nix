@@ -77,10 +77,10 @@ in
 
     environment = {
       systemPath = [
-        "$BREW_HOME/bin"
+        "${config.homebrew.prefix}/bin"
       ];
       variables = {
-        BREW_HOME = "/opt/homebrew";
+        BREW_HOME = config.homebrew.prefix;
       };
     };
   };

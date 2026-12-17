@@ -170,18 +170,41 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  basis["room.basis"] --> server["room.server"]
-  basis --> desktop_basis["room.desktop.basis"] --> desktop_dev["room.desktop.dev"]
+  basis["room.basis"] --> general["room.general"] --> server["room.server"]
+  general --> desktop_basis["room.desktop.basis"] --> desktop_general["room.desktop.general"] --> desktop_dev["room.desktop.dev"]
 ```
 
 | Room | Adds |
 |---|---|
 | `room.basis` | Nix, OpenSSH client, `ulimit` |
+| `room.general` | Inherits the basis settings |
 | `room.desktop.basis` | Homebrew, Touch ID sudo, macOS defaults, fonts |
+| `room.desktop.general` | Inherits the desktop basis settings |
 | `room.desktop.dev` | FIDO2 |
-| `room.server` | Headless Mac (e.g. Mac mini): OpenSSH server, `system.power` (restart on power failure or freeze, sleep disabled) |
+| `room.server` | OpenSSH server, restart after power failure or freeze, sleep disabled, `caffeinate` running |
 
 Some room members are platform specific. They are enabled on every platform but only take effect where they apply. The Home Manager `room.desktop.dev` leaves out the language toolchains and JetBrains IDEs. Set `cattery.room.desktop.dev.allDevKit = true` for every `cli-apps.dev-kit` module and `cattery.apps.jetbrains.enable = true` for the IDEs.
+
+### GitHub Actions runners on nix-darwin
+
+Enable runners separately from the server room. For example, a Mac with a dedicated runner volume can use this configuration.
+
+```nix
+{
+  cattery = {
+    room.server.enable = true;
+    services.github-runners = {
+      enable = true;
+      dataDir = "/Volumes/RunnerData";
+      instances.build.url = "https://github.com/owner/repo";
+    };
+  };
+}
+```
+
+By default, `build` reads the host-global agenix secret `github-runner/build.token`. Set `instances.build.secretName` to change the secret name or `instances.build.tokenFile` to use an existing token file.
+
+Mount the volume before activation. If it is absent, mount it and activate again to create the directories. Runners sharing an account share caches. Omit `dataDir` for nix-darwin's standard storage locations. Use a dedicated `workDir` if you override it, since nix-darwin clears it on each runner start.
 
 ## Using individual modules
 

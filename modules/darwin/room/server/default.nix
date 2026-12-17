@@ -17,14 +17,17 @@ in
 
   config = lib.mkIf cfg.enable {
     ${namespace} = {
-      room.basis = mkDefaultEnabled;
+      room.general = mkDefaultEnabled;
       services.openssh = mkDefaultEnabled;
       system.power = {
         enable = mkDefault true;
+        keepAwake = mkDefaultEnabled;
         restartAfterPowerFailure = mkDefault true;
         restartAfterFreeze = mkDefault true;
         sleep = {
           computer = mkDefault "never";
+          display = mkDefault "never";
+          allowSleepByPowerButton = mkDefault false;
           harddisk = mkDefault "never";
         };
       };

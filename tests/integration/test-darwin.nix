@@ -99,6 +99,82 @@ let
   singBox = srv.launchd.daemons.sing-box.serviceConfig;
   packageNames = map lib.getName srv.environment.systemPackages;
 
+  displayOnly =
+    (evalDarwin {
+      modules = [
+        {
+          ${namespace} = {
+            room.server.enable = true;
+            system.power.keepAwake.enable = false;
+          };
+        }
+      ];
+    }).config;
+
+  awake =
+    (evalDarwin {
+      modules = [
+        {
+          ${namespace}.system.power = {
+            enable = true;
+            keepAwake = {
+              enable = true;
+              flags = [ "-i" ];
+            };
+          };
+        }
+      ];
+    }).config;
+
+  url = "https://github.com/nixcafe/cattery-modules";
+  localRunner =
+    (evalDarwin {
+      modules = [
+        {
+          ${namespace}.services.github-runners = {
+            enable = true;
+            instances = {
+              local = {
+                inherit url;
+                tokenFile = "/run/secrets/local.token";
+              };
+              skipped.enable = false;
+            };
+          };
+        }
+      ];
+    }).config;
+  external = evalDarwin {
+    modules = [
+      {
+        ${namespace}.services.github-runners = {
+          enable = true;
+          dataDir = "/Volumes/RunnerData";
+          instances = {
+            build = { inherit url; };
+            check = {
+              inherit url;
+              name = "check-mac";
+              user = "cat";
+              group = "staff";
+              ephemeral = true;
+              replace = false;
+              extraLabels = [ "test" ];
+              extraPackages = [ srvPkgs.jq ];
+              extraEnvironment.GOPATH = "/Users/cat/go";
+              workDir = "/Volumes/RunnerData/check-work";
+              secretName = "custom/token";
+              serviceOverrides.Nice = 5;
+            };
+          };
+        };
+      }
+    ];
+  };
+  ext = external.config;
+  buildDaemon = ext.launchd.daemons.github-runner-build.serviceConfig;
+  checkDaemon = ext.launchd.daemons.github-runner-check.serviceConfig;
+
   # Explicit module options next to direct upstream definitions, which win
   # over the cattery defaults.
   custom = evalDarwin {
@@ -110,7 +186,10 @@ let
             taps = [ "apple/apple" ];
             masApps.Xcode = 497799835;
             cleanup = "zap";
-            extraOptions.global.autoUpdate = false;
+            extraOptions = {
+              global.autoUpdate = false;
+              prefix = "/usr/local";
+            };
           };
           system = {
             sudoTouch = {
@@ -285,6 +364,13 @@ mkSuite {
           true
         ]
     ))
+    (test "desktop.dev inherits both general rooms" (
+      assertSubset cfg.${namespace}.room {
+        general.enable = true;
+        desktop.general.enable = true;
+      }
+    ))
+    (test "server inherits general" (assertTrue srv.${namespace}.room.general.enable))
     (test "desktop.dev has no failing assertions" (assertEq (failedAssertions dev) [ ]))
     (test "desktop.dev instantiates the darwin system" (
       assertTrue (lib.hasSuffix ".drv" dev.system.drvPath)
@@ -390,11 +476,46 @@ mkSuite {
         restartAfterFreeze = true;
         sleep = {
           computer = "never";
-          display = null;
+          display = "never";
           harddisk = "never";
-          allowSleepByPowerButton = null;
+          allowSleepByPowerButton = false;
         };
       }
+    ))
+    (test "server keeps caffeinate running" (
+      assertSubset srv.launchd.daemons.keepawake.serviceConfig {
+        ProgramArguments = [
+          "/usr/bin/caffeinate"
+          "-d"
+          "-i"
+          "-m"
+          "-s"
+        ];
+        RunAtLoad = true;
+        KeepAlive = true;
+      }
+    ))
+    (test "accepts custom flags" (
+      assertEq awake.launchd.daemons.keepawake.serviceConfig.ProgramArguments [
+        "/usr/bin/caffeinate"
+        "-i"
+      ]
+    ))
+    (test "allows disabling the server daemon" (assertFalse (displayOnly.launchd.daemons ? keepawake)))
+    (test "disables the screensaver for either always-on setting" (
+      assertEq
+        (map (host: host.system.defaults.CustomUserPreferences."com.apple.screensaver".idleTime or null) [
+          srv
+          displayOnly
+          awake
+          cst
+        ])
+        [
+          0
+          0
+          0
+          null
+        ]
     ))
     (test "server writes the systemsetup calls" (
       assertEq
@@ -402,9 +523,13 @@ mkSuite {
           "systemsetup -setRestartPowerFailure \\\n  'on'"
           "systemsetup -setRestartFreeze \\\n  'on'"
           "systemsetup -setComputerSleep 'never'"
+          "systemsetup -setDisplaySleep 'never'"
+          "systemsetup -setAllowPowerButtonToSleepComputer \\\n  'off'"
           "systemsetup -setHardDiskSleep 'never'"
         ])
         [
+          true
+          true
           true
           true
           true
@@ -422,6 +547,111 @@ mkSuite {
           allowSleepByPowerButton = false;
         };
       }
+    ))
+  ];
+
+  runners = [
+    (test "skips disabled instances and leaves secrets disabled for explicit tokens" (
+      assertEq
+        [
+          (builtins.attrNames localRunner.services.github-runners)
+          localRunner.${namespace}.secrets.enable
+        ]
+        [
+          [ "local" ]
+          false
+        ]
+    ))
+    (test "keeps upstream storage without dataDir" (
+      assertSubset localRunner.services.github-runners.local {
+        inherit url;
+        enable = true;
+        name = "local";
+        replace = true;
+        ephemeral = false;
+        workDir = null;
+        user = null;
+        group = null;
+        tokenFile = "/run/secrets/local.token";
+      }
+    ))
+    (test "uses the upstream log path without dataDir" (
+      assertEq localRunner.launchd.daemons.github-runner-local.serviceConfig.StandardOutPath "/var/log/github-runners/local/launchd-stdout.log"
+    ))
+    (test "external runners have no failing assertions" (assertEq (failedAssertions external) [ ]))
+    (test "external runners instantiate" (assertTrue (lib.hasSuffix ".drv" external.system.drvPath)))
+    (test "registers tokens for the service accounts" (
+      assertSubset ext.age.secrets {
+        "hosts/cattery-darwin/global/github-runner/build.token" = {
+          owner = "_github-runner";
+          mode = "0400";
+        };
+        "hosts/cattery-darwin/global/custom/token" = {
+          owner = "cat";
+          mode = "0400";
+        };
+      }
+    ))
+    (test "uses the resolved agenix paths" (
+      assertEq
+        [ ext.services.github-runners.build.tokenFile ext.services.github-runners.check.tokenFile ]
+        [
+          ext.age.secrets."hosts/cattery-darwin/global/github-runner/build.token".path
+          ext.age.secrets."hosts/cattery-darwin/global/custom/token".path
+        ]
+    ))
+    (test "adds extra packages to the runner path" (
+      assertTrue (
+        lib.elem "${srvPkgs.jq}/bin" (lib.splitString ":" checkDaemon.EnvironmentVariables.PATH)
+      )
+    ))
+    (test "keeps launchd logs off /Volumes and redirects caches" (
+      assertSubset buildDaemon {
+        StandardOutPath = "/var/log/github-runners/build/launchd-stdout.log";
+        StandardErrorPath = "/var/log/github-runners/build/launchd-stderr.log";
+        EnvironmentVariables = {
+          TMPDIR = "/Volumes/RunnerData/runners/build/tmp";
+          XDG_CACHE_HOME = "/Volumes/RunnerData/cache/_github-runner/xdg";
+          CARGO_HOME = "/Volumes/RunnerData/cache/_github-runner/cargo";
+          RUSTUP_HOME = "/Volumes/RunnerData/cache/_github-runner/rustup";
+          GOCACHE = "/Volumes/RunnerData/cache/_github-runner/go-build";
+          NPM_CONFIG_CACHE = "/Volumes/RunnerData/cache/_github-runner/npm";
+          GOPATH = "/Volumes/RunnerData/cache/_github-runner/go";
+          HOMEBREW_CACHE = "/Volumes/RunnerData/cache/_github-runner/homebrew";
+        };
+      }
+    ))
+    (test "uses dedicated work directories and respects overrides" (
+      assertSubset ext.services.github-runners {
+        build.workDir = "/Volumes/RunnerData/runners/build/_work";
+        check = {
+          name = "check-mac";
+          workDir = "/Volumes/RunnerData/check-work";
+          ephemeral = true;
+          replace = false;
+          extraLabels = [ "test" ];
+        };
+      }
+    ))
+    (test "forwards launchd and environment overrides" (
+      assertSubset checkDaemon {
+        Nice = 5;
+        UserName = "cat";
+        GroupName = "staff";
+        EnvironmentVariables.GOPATH = "/Users/cat/go";
+      }
+    ))
+    (test "guards directory creation and sets ownership before launchd" (
+      assertTrue (
+        lib.all (part: lib.hasInfix part ext.system.activationScripts.launchd.text) [
+          "if [ -d /Volumes/RunnerData ]"
+          "/usr/bin/stat -f %d /Volumes"
+          "-o cat -g staff"
+          "runners/build/tmp runners/build/logs runners/build/_work"
+          "runners/check/tmp runners/check/logs check-work"
+          "cache/cat/cargo"
+        ]
+      )
     ))
   ];
 
@@ -466,6 +696,11 @@ mkSuite {
   ];
 
   brew = [
+    (test "uses the configured Homebrew prefix" (
+      assertEq
+        [ cst.environment.variables.BREW_HOME (lib.hasPrefix "/usr/local/bin:" cst.environment.systemPath) ]
+        [ "/usr/local" true ]
+    ))
     (test "updates and upgrades on activation by default" (
       assertSubset cfg.homebrew.onActivation {
         autoUpdate = true;
