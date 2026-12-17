@@ -19,10 +19,16 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = with pkgs; [
-      rustup
-      sccache
-    ];
+    home.packages =
+      with pkgs;
+      [
+        rustup
+        sccache
+        # GCC has priority 10. Let it provide cc and cpp when installed.
+        (lib.setPrio 11 clang)
+        cargo-nextest
+      ]
+      ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ mold ];
 
     ${namespace}.system.impermanence = lib.mkIf cfg.persistence {
       directories = [
